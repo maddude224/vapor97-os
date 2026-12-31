@@ -1,0 +1,15 @@
+[Unit]
+Description=Windows Memphis taskbar for Vapor98 SE
+PartOf=graphical-session.target
+StartLimitIntervalSec=60
+StartLimitBurst=4
+
+[Service]
+Type=simple
+Environment=GDK_SCALE=1 GDK_BACKEND=wayland GSK_RENDERER=cairo OPENBLAS_NUM_THREADS=1
+ExecStart=/usr/bin/python3 -B "%h/.local/share/vapor98se-kit/widgets/taskbar.py"
+ExecStopPost=/usr/bin/python3 -B "%h/.local/share/vapor98se-kit/widgets/bar_system.py" --restore
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=10
+NoNewPrivileges=yes

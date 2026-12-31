@@ -1,0 +1,10 @@
+[Unit]
+Description=Follow the active Omarchy theme for Vaporwave 98 SE
+PartOf=graphical-session.target
+
+[Path]
+PathChanged=%h/.local/state/omarchy/current/theme.name
+Unit=vapor98se-sync.service
+
+[Install]
+WantedBy=graphical-session.target

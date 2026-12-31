@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Dell Music 98 SE
+Comment=Browse the read-only Music library while Vaporwave 98 SE is active
+Type=Application
+Icon=audio-x-generic
+Exec=/usr/bin/bash "@KIT@/config/library.sh"
+Categories=AudioVideo;Audio;Player;
+Terminal=false
+StartupWMClass=org.vapor98se.DellMusic

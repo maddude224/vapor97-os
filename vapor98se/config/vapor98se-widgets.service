@@ -1,0 +1,16 @@
+[Unit]
+Description=Vaporwave 98 SE desktop cards for Omarchy
+PartOf=graphical-session.target
+Wants=vapor98se-music.service
+After=vapor98se-music.service
+StartLimitIntervalSec=60
+StartLimitBurst=4
+
+[Service]
+Type=simple
+Environment=GDK_SCALE=1 GDK_BACKEND=wayland GSK_RENDERER=cairo OPENBLAS_NUM_THREADS=1
+ExecStart=/usr/bin/python3 -B "%h/.local/share/vapor98se-kit/widgets/widgets.py"
+Restart=on-failure
+RestartSec=4
+TimeoutStopSec=4
+NoNewPrivileges=yes

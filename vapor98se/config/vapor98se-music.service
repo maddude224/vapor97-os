@@ -1,0 +1,14 @@
+[Unit]
+Description=Dell Music library and player for Vaporwave 98 SE
+PartOf=graphical-session.target
+StartLimitIntervalSec=60
+StartLimitBurst=4
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -B "%h/.local/share/vapor98se-kit/widgets/music.py"
+UMask=0077
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+TimeoutStopSec=5

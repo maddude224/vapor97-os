@@ -1,0 +1,122 @@
+/* Screen colors and beveled edges from the 98-style reference. */
+@define-color face #c0c0c0;
+@define-color ink #000000;
+@define-color navy #000080;
+@define-color mid #404040;
+@define-color hi #ffffff;
+@define-color lo #808080;
+* {
+  font-family: "MS Sans Serif", Tahoma, "Liberation Sans", Arial, sans-serif;
+  font-size: 13px;
+  border-radius: 0;
+  text-shadow: none;
+  box-shadow: none;
+  transition: none;
+}
+window.gw, window.shortcut { background: transparent; }
+.card {
+  color: @ink; background: @face;
+  border: 1px solid;
+  border-color: #dfdfdf #000 #000 #dfdfdf;
+  box-shadow: inset 1px 1px white, inset -1px -1px @lo;
+  padding: 3px;
+}
+.body { padding: 9px 10px; }
+button {
+  color: @ink; background: @face;
+  border: 1px solid;
+  border-color: white black black white;
+  box-shadow: inset 1px 1px #dfdfdf, inset -1px -1px @lo;
+  min-width: 20px; min-height: 18px; padding: 3px 8px;
+}
+button:focus-visible { outline: 1px dotted black; outline-offset: -4px; }
+button:active {
+  border-color: black @hi @hi black;
+  box-shadow: inset 1px 1px @lo, inset -1px -1px #dfdfdf;
+}
+button.flat-btn { padding: 0 2px; font-weight: bold; }
+button.library { margin-top: 3px; padding: 4px; }
+.lcd, .cover-frame, .tasks scrolledwindow, entry.t-entry, grid {
+  border: 1px solid;
+  border-color: @lo @hi @hi @lo;
+  box-shadow: inset 1px 1px black, inset -1px -1px #dfdfdf;
+  padding: 2px;
+}
+.lcd {
+  background: #000000; color: #00ffff;
+  font-family: "JetBrainsMono Nerd Font", monospace;
+  font-size: 40px; letter-spacing: 2px;
+}
+.clock-date { font-size: 14px; }
+.cal-title { color: @navy; font-weight: bold; font-size: 15px; }
+grid, .tasks scrolledwindow, entry.t-entry { background: #ffffff; color: @ink; }
+.cal-dow { color: @mid; }
+.cal-day { font-size: 14px; }
+.cal-we { color: #0000aa; }
+.cal-out { color: #808080; }
+.cal-today { background: @navy; color: white; font-weight: bold; }
+.cover-frame { background: #000; }
+.m-title { font-weight: bold; font-size: 16px; color: @navy; padding-top: 3px; }
+.m-artist { font-size: 14px; }
+.m-time, .g-used, .n-meta, .au-db { color: @mid; font-size: 12px; }
+.g-cpu, .n-down, .au-src { color: @navy; }
+.g-ram { color: #000000; }
+.n-up { color: #004000; }
+.t-count { color: @navy; }
+.t-row { padding: 3px 5px; }
+.t-text.t-done { color: @mid; text-decoration: line-through; }
+.t-x { font-size: 16px; min-width: 16px; }
+.t-x:hover { color: #0000aa; }
+entry.t-entry { caret-color: @navy; padding: 4px 6px; min-height: 19px; }
+entry.t-entry:focus-within { border-color: @navy; }
+entry.t-entry placeholder { color: @mid; }
+.icon-label {
+  color: #fff;
+  text-shadow: 1px 1px #000000, -1px 0 #111111, 0 -1px #111111, 0 2px 2px #000000;
+  padding: 2px;
+  font-size: 14px;
+}
+.shortcut:hover .icon-label { text-shadow: none; background: @navy; }
+tooltip { color: #000; background: #ffffe1; border: 1px solid black; }
+window.control { background: #c0c0c0; color: #000; }
+.raised-strip {
+  padding: 2px; background: @face;
+  border: 1px solid; border-color: white #808080 #808080 white;
+}
+.raised-strip button {
+  background: none; border: 1px solid transparent; box-shadow: none;
+  padding: 1px 8px; min-height: 16px;
+}
+.raised-strip button:hover { border-color: white #808080 #808080 white; }
+.raised-strip button:active { border-color: #808080 white white #808080; }
+.panel-info { font-size: 12px; }
+.panel-status { padding: 2px 5px; border: 1px solid; border-color: #808080 white white #808080; }
+.panel-status label { font-size: 12px; }
+.panel-inset {
+  border: 1px solid; border-color: #808080 white white #808080;
+  box-shadow: inset 1px 1px black, inset -1px -1px #dfdfdf;
+  background: white; color: black; padding: 1px;
+}
+.panel-sky {
+  background-color: white;
+  background-image: linear-gradient(to right, rgba(255,255,255,0.0), white 95%),
+                    linear-gradient(to bottom, rgba(255,255,255,0.0), white 155px),
+                    url("clouds.jpg");
+  background-size: 100% 100%, 100% 100%, 288px 162px;
+  background-position: left top;
+  background-repeat: no-repeat;
+  background-origin: border-box;
+  padding: 18px 12px 10px;
+}
+.panel-name { font-size: 23px; font-weight: bold; }
+.panel-rule { background: linear-gradient(to right, red, yellow, #00ff00, cyan, blue); }
+.panel-tile {
+  padding: 0; margin: 0; border: none; background: white; box-shadow: none;
+}
+.panel-tile label { padding: 1px 3px; font-size: 12px; }
+.panel-tile:hover label, .panel-tile:focus label { background: #000080; color: white; }
+.panel-tile:active { box-shadow: none; }
+.panel-tile:active label { outline: 1px dotted white; }
+.panel-tile label.state { font-size: 11px; color: #505050; }
+.panel-tile:hover label.state, .panel-tile:focus label.state { color: white; }
+.panel-grid { padding: 9px; }

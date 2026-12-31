@@ -1,0 +1,5 @@
+# This mount is read-only. The VM keeps the library and downloaded art locally.
+folder = "/mnt/dell-music"
+refresh_seconds = 300
+# Use artist and album tags with MusicBrainz only when both local sources miss.
+online_art = true

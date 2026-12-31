@@ -1,0 +1,32 @@
+# Vapor98 SE. Full path on the first line, compact chevron on the next.
+add_newline = true
+command_timeout = 220
+format = '$directory$git_branch$git_status$cmd_duration$line_break$character'
+
+[directory]
+format = '[$path]($style)[$read_only]($read_only_style) '
+style = 'bold #00DADA'
+home_symbol = '~'
+truncate_to_repo = false
+truncation_length = 5
+truncation_symbol = '…/'
+read_only = ' RO'
+read_only_style = '#FFFF9F'
+
+[git_branch]
+format = '[$symbol$branch ]($style)'
+style = '#7BCAFF'
+truncation_length = 21
+
+[git_status]
+format = '([$all_status$ahead_behind ]($style))'
+style = '#FFFF9F'
+
+[cmd_duration]
+format = '[$duration ]($style)'
+style = '#BDDDFF'
+
+[character]
+success_symbol = '[❯](bold #69B9FF)'
+error_symbol = '[❯](bold #FF6320)'
+vimcmd_symbol = '[❮](bold #FFFF9F)'

@@ -1,0 +1,43 @@
+# Vapor98 SE • Omarchy 4
+# The desktop is a light shell with explicit silver controls in shell.toml.
+# Omarchy sends these console colors to terminals already on screen.
+mode = "light"
+accent = "#7BCAFF"
+selection = "#000080"
+selection_foreground = "#FFFFFF"
+selection_background = "#000080"
+muted = "#A1ABC0"
+cursor = "#FFFFFF"
+
+splash_accent = "#7BCAFF"
+splash_foreground = "#FFFFFF"
+
+background = "#000000"
+dark_background = "#080C14"
+darker_background = "#000000"
+lighter_background = "#141A24"
+
+foreground = "#C0C0C0"
+dark_foreground = "#A1ABC0"
+light_foreground = "#E4F3FF"
+bright_foreground = "#FFFFFF"
+
+red = "#FF622C"
+yellow = "#EACE4E"
+orange = "#FFA664"
+green = "#4BC97A"
+cyan = "#00CBCD"
+blue = "#319ADA"
+magenta = "#69A3F3"
+brown = "#EAC485"
+
+bright_red = "#FF7844"
+bright_yellow = "#FFFF9F"
+bright_green = "#70E69B"
+bright_cyan = "#ABFFFF"
+bright_blue = "#7BCAFF"
+bright_magenta = "#A3D7FF"
+
+# Navy to ocean blue, matching the Win98 SE active caption.
+hyprland_active_border = "rgba(000080ff) rgba(1084d0ff) 0deg"
+hyprland_inactive_border = "rgba(808080ff)"

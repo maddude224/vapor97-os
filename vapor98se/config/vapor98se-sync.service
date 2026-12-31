@@ -1,0 +1,8 @@
+[Unit]
+Description=Switch the Vaporwave 98 SE desktop panels
+PartOf=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash "%h/.local/share/vapor98se-kit/config/sync.sh"
+TimeoutStartSec=45

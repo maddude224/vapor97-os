@@ -1,0 +1,31 @@
+{
+  "logo": {
+    "source": "~/.local/share/vapor98se-extras/banner.png",
+    "type": "sixel",
+    "height": 16,
+    "width": 38,
+    "padding": { "right": 4 }
+  },
+  "display": {
+    "separator": " - ",
+    "color": { "keys": "blue", "separator": "white" }
+  },
+  "modules": [
+    { "type": "custom", "format": "\u001b[38;2;16;132;208m●  \u001b[38;2;42;149;223m●  \u001b[38;2;81;173;240m●  \u001b[38;2;115;197;255m●  \u001b[38;2;155;218;255m●  \u001b[38;2;201;236;255m●  \u001b[38;2;255;255;255m●\u001b[0m" },
+    "break",
+    { "type": "title", "format": "\u001b[1;37m{user-name}@{host-name}\u001b[0m" },
+    "break",
+    { "type": "os", "key": "", "format": "{name} {arch}" },
+    { "type": "kernel", "key": "", "format": "{sysname} {release}" },
+    { "type": "packages", "key": "󰏗", "format": "{pacman} (pacman)" },
+    { "type": "shell", "key": "" },
+    { "type": "terminal", "key": "" },
+    { "type": "wm", "key": "󰖯", "format": "{pretty-name} ({protocol-name})" },
+    { "type": "icons", "key": "" },
+    { "type": "terminalfont", "key": "" },
+    { "type": "uptime", "key": "" },
+    { "type": "datetime", "key": "", "format": "{year}-{month-pretty}-{day-in-month}" },
+    "break",
+    { "type": "custom", "format": "\u001b[38;2;16;132;208m●  \u001b[38;2;42;149;223m●  \u001b[38;2;81;173;240m●  \u001b[38;2;115;197;255m●  \u001b[38;2;155;218;255m●  \u001b[38;2;201;236;255m●  \u001b[38;2;255;255;255m●\u001b[0m" }
+  ]
+}
