@@ -47,6 +47,12 @@ def check_sheet(reference):
 
 
 def check_images(home):
+    sky = bg.HERE.parent / "theme/backgrounds/0-memphis-97.png"
+    with Image.open(sky) as image:
+        assert image.size == (5120,1440)
+    with patch.object(bg, "THEME", sky.parent):
+        choice, = (item for item in bg.catalog() if item.label == "Memphis 97 (Sky)")
+        assert choice.key == str(sky) and choice.default == "Fill"
     # A narrow magenta stripe distinguishes crop from nonuniform scaling.
     source = cairo.ImageSurface(cairo.FORMAT_RGB24, 12, 6)
     cr = cairo.Context(source)

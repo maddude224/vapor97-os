@@ -8,7 +8,7 @@ import tarfile
 ROOT = Path(__file__).resolve().parent
 WRAPPER = '''#!/usr/bin/env bash
 # Vaporwave 98 SE for Omarchy. The default action adds a separate theme.
-# bash Vapor98SE.run [install|taskbar|memphis|memphis-pixel|activate [--bottom]|restore|status|remove]
+# bash Vapor98SE.run [install|taskbar|login|login-restore|memphis|memphis-pixel|memphis-97|activate [--bottom]|restore|status|remove]
 set -euo pipefail
 exec python3 -IB - "$0" "$@" <<'V98SE_PAYLOAD'
 from pathlib import Path
@@ -38,7 +38,7 @@ def build():
             if not path.is_file() or path.suffix == ".pyc":
                 continue
             data = path.read_bytes()
-            if path.suffix not in (".png", ".jpg"):
+            if path.suffix not in (".png", ".jpg", ".ttf") and rel.parent.name != "cursors":
                 data = data.replace(b"\r\n", b"\n")
             info = tarfile.TarInfo("vapor98se/" + rel.as_posix())
             info.size = len(data)

@@ -2,32 +2,18 @@
 from functools import lru_cache
 
 import bar_face
+import program_catalog
 import display_type as font
 from display_controls import BLACK, WHITE, SILVER, GRAY, NAVY, bevel, clipped, rect
 
 
-def main_menu():
-    """Return fresh rows so the shell can populate Programs with installed apps."""
-    accessories = [
-        ("notes", "Text Editor", "notes"),
-        ("terminal", "Terminal", "terminal"),
-        ("show", "Display Properties", "display"),
-    ]
-    programs = [
-        ("folder", "Accessories", accessories),
-        ("folder", "Internet", [
-            ("web", "Web Browser", "web"),
-            ("mail", "E-mail", "mail"),
-        ]),
-        ("programs", "All Programs", "apps"),
-        None,
-        ("music", "My Music", "music"),
-        ("terminal", "Terminal", "terminal"),
-        ("home", "File Manager", "home"),
-    ]
+def main_menu(available=None):
+    """Return fresh rows so personal shortcuts can be appended to Programs."""
+    programs = program_catalog.build(available)
     favorites = [
         ("web", "Web Browser", "web"),
-        ("home", "My Files", "home"),
+        ("home", "My Computer", "home"),
+        ("trash", "Recycle Bin", "trash"),
         ("music", "My Music", "music"),
         ("show", "Display Properties", "display"),
     ]
@@ -38,14 +24,15 @@ def main_menu():
     ]
     settings = [
         ("settings", "Control Panel", "panels"),
+        ("settings", "Taskbar & Start Menu...", "taskbar-properties"),
         ("show", "Display Properties", "display"),
         ("sound", "Volume Control", "sound"),
         ("network", "Network", "network"),
     ]
     return [
-        ("update", "Internet Browser", "web"),
+        ("update", "Windows Update", "update"),
         ("new", "New Text Document", "notes"),
-        ("open", "Open My Files", "home"),
+        ("computer", "My Computer", "home"),
         None,
         ("programs", "Programs", programs),
         ("favorites", "Favorites", favorites),
@@ -68,10 +55,11 @@ def mnemonic(item):
             "Help": 0, "Run...": 0, "Log Off...": 0, "Shut Down...": 2}.get(item[1])
 
 
-def geometry(items, main=False):
+def geometry(items, main=False, small=False):
     """Size and menu-local hit rectangles, including a gap for each separator."""
     if main:
-        width, x, row_height = 190, 23, 35
+        # Keep the Memphis strip and label area at their usual widths.
+        width, x, row_height = (176, 23, 20) if small else (190, 23, 35)
     else:
         longest = max((font.width(item[1]) for item in items if item), default=0)
         width, x, row_height = min(320, max(140, longest + 52)), 3, 20
@@ -96,14 +84,51 @@ _WINDOWS = (
     (0x208, 0x6f0, 0xff8, 0xff8, 0xdd8, 0xd98, 0xdb8, 0xfb8, 0x7b0, 0x300),
 )
 _MEMPHIS = (
-    (0, 0, 0, 0xfff, 0xfff, 0xe, 0x38, 0xe0, 0x380, 0x380, 0xe0, 0x38, 0xe, 0xfff, 0xfff),
-    (0, 0x3e0, 0x7f0, 0xc98, 0x888, 0x888, 0x898, 0xcf0, 0x4e0),
-    (0, 0xff8, 0xff8, 0x10, 0x8, 0x8, 0xff0, 0xff0, 0x10, 0x8, 0x18, 0xff0, 0xfe0),
-    (0, 0x7ff8, 0x7ff8, 0x410, 0x808, 0x808, 0xc18, 0x7f0, 0x3e0),
-    (0, 0xfff, 0xfff, 0x10, 0x8, 0x8, 0x18, 0xff0, 0xfe0),
+    # Match the narrower, lighter second half of the original wordmark.
+    # Twelve pixels to the baseline, three more for the p descender.
+    (0, 0, 0xfff, 0xfff, 0xf, 0x7c, 0x3e0, 0xf80, 0x3e0, 0x7c, 0xf, 0xfff, 0xfff),
+    (0, 0x3e0, 0x7f0, 0xcd8, 0x848, 0x858, 0x4f0, 0x2e0),
+    (0, 0xff8, 0xff8, 0x30, 0x18, 0x18, 0xff8, 0xff0, 0x30, 0x18, 0x18, 0xff8, 0xff0),
+    (0, 0x7ff8, 0x7ff8, 0x410, 0xc18, 0x808, 0xc18, 0x7f0, 0x3e0),
+    (0, 0xfff, 0xfff, 0x30, 0x18, 0x8, 0xff8, 0xff0),
     (0, 0xffb, 0xffb),
-    (0, 0x430, 0xc78, 0x848, 0x8c8, 0x888, 0xf98, 0x710),
+    (0, 0x630, 0xc78, 0x848, 0x8c8, 0xf98, 0x730),
 )
+
+
+# Hand-hinted at the preview's much smaller width. Keep the same two weights,
+# individual counters, and p descender without resampling the menu bitmap.
+_PREVIEW_WINDOWS = (
+    (0xf,0xff,0x3fc,0x3e0,0xfc,0x3f,0xfc,0x3e0,0x3fc,0xff,0xf),
+    (0,0x3fb,0x3fb,0x3fb),
+    (0,0x3f8,0x3f8,0x18,0x3f8,0x3f0),
+    (0,0x1f0,0x3f8,0x318,0x3ff,0x3ff),
+    (0,0x1f0,0x3f8,0x318,0x318,0x3f8,0x1f0),
+    (0,0x78,0x3f8,0x3c0,0xf8,0xf8,0x3c0,0x3f8,0x78),
+    (0,0x130,0x378,0x2d8,0x3d8,0x190),
+)
+_PREVIEW_MEMPHIS = (
+    (0,0,0x3ff,0x7,0x38,0x1c0,0x38,0x7,0x3ff),
+    (0,0x1f0,0x248,0x248,0x248,0x170),
+    (0,0x3f8,0x10,0x8,0x3f0,0x10,0x8,0x3f0),
+    (0,0xff8,0x110,0x208,0x208,0x1f0),
+    (0,0x3ff,0x10,0x8,0x8,0x3f0),
+    (0,0x3fb),
+    (0,0x130,0x248,0x248,0x248,0x190),
+)
+
+
+def preview_branding(cr,x,bottom):
+    """Paint the full Windows Memphis name in the 96-pixel preview strip."""
+    cr.set_source_rgb(1,1,1)
+    y = bottom
+    for glyph in _PREVIEW_WINDOWS + _PREVIEW_MEMPHIS:
+        for column in glyph:
+            for bit in range(column.bit_length()):
+                if column & (1 << bit):
+                    cr.rectangle(x+bit,y,1,1)
+            y -= 1
+    cr.fill()
 
 
 @lru_cache(maxsize=1)
@@ -126,9 +151,11 @@ def _branding():
     return blue, white
 
 
-def draw(cr, items, main, selected):
+def draw(cr, items, main, selected, small=False):
     """Paint at the current origin, preserving the shell's animation clip."""
-    width, height, rows = geometry(items, main)
+    width, height, rows = geometry(items, main, small)
+    large = main and not small
+    size = 32 if large else 16
     cr.save()
     bevel(cr, (0, 0, width, height), scroll=True)
     if main:
@@ -145,14 +172,19 @@ def draw(cr, items, main, selected):
             rect(cr, x+2, y+4, w-4, 1, WHITE)
             continue
         key, label, action = item
-        if index == selected:
+        active = index == selected and action is not None
+        if active:
             rect(cr, *row, NAVY)
-        ink = WHITE if index == selected else BLACK
-        size = 32 if main else 16
-        bar_face.icon(cr, key, x+4, y+(h-size)//2, size)
-        left = x + (39 if main else 25)
+        ink = WHITE if active else BLACK
+        if key:
+            bar_face.icon(cr, key, x+4, y+(h-size)//2, size)
+        left = x + (39 if large else 25)
         text = clipped(label, x+w-left-17)
-        font.draw(cr, text, left, y+(13 if main else 5), ink, mnemonic(item) if main else None)
+        top = y + (13 if large else 5)
+        if action is None:
+            ink = GRAY
+            font.draw(cr, text, left+1, top+1, WHITE)
+        font.draw(cr, text, left, top, ink, mnemonic(item) if main else None)
         if isinstance(action, list):
             for offset in range(4):
                 rect(cr, x+w-9+offset, y+h//2-4+offset, 1, 7-2*offset, ink)

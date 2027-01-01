@@ -2,6 +2,7 @@
 """A Win98-style music library. All commands go to the separate local player."""
 import os
 from pathlib import Path
+import subprocess
 import sys
 
 os.environ.setdefault("GSK_RENDERER", "cairo")
@@ -12,20 +13,27 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
-from gi.repository import Gdk, Gio, GLib, Gtk, Pango
+gi.require_version("PangoCairo", "1.0")
+from gi.repository import Gdk, Gio, GLib, Gtk, Pango, PangoCairo
 
+import bar_system
 from chrome import caption, toggle_maximized
-import icons
+import display_controls as ui
+import display_type as font
+import explorer_face as face
+import explorer_icons as icons
+from explorer_model import Listing
+from explorer_view import side_content
 from music import control, current, read_library
 
 APP_ID = "org.vapor98se.DellMusic"
 ASSETS = Path(__file__).resolve().parent
 IDLE_ART = str(ASSETS / "idle.png")
-ART_SIZE = 154
-COLUMNS = (("track", "Track", 55), ("title", "Title", 0), ("artist", "Artist", 151),
+ART_SIZE = 160
+COLUMNS = (("track", "Track", 64), ("title", "Title", 0), ("artist", "Artist", 151),
            ("album", "Album", 150), ("duration", "Time", 56))
-CSS = """
-window { background: #c0c0c0; color: black; }
+CSS = b"""
+window, window:backdrop { background: #c0c0c0; color: black; box-shadow: none; border: none; }
 .frame98 {
     background: #c0c0c0;
     border: 1px solid;
@@ -41,32 +49,35 @@ window { background: #c0c0c0; color: black; }
     -gtk-icon-shadow: none;
     transition: none;
 }
-.client { padding-top: 2px; }
-.strip {
-    background: #c0c0c0;
-    color: black;
-    border-top: 1px solid white;
-    border-left: 1px solid white;
-    border-right: 1px solid #808080;
-    border-bottom: 1px solid #808080;
-    padding: 1px 2px;
+.client { padding-top: 1px; }
+.bands {
+    border: 1px solid;
+    border-color: #808080 white white #808080;
+    box-shadow: inset 1px 1px white, inset -1px -1px #808080;
+    padding: 1px;
 }
+.strip {
+    color: black;
+    padding: 0 0 0 2px;
+}
+.strip + .strip { border-top: 1px solid #808080; box-shadow: inset 0 1px white; padding-top: 1px; }
 .grip, .divider {
-    border-left: 1px solid white;
-    border-right: 1px solid #808080;
+    border: 1px solid;
+    border-color: white #808080 #808080 white;
     min-width: 1px;
-    margin: 1px 3px 1px 0;
+    margin: 2px 4px 2px 0;
 }
 .divider {
     min-width: 0;
-    border-left-color: #808080;
-    border-right-color: white;
-    margin: 2px 4px;
+    border-width: 0 1px;
+    border-color: #808080 white;
+    margin: 2px;
 }
 .client menubar { padding: 0; color: black; background: #c0c0c0; box-shadow: none; }
-.client menubar > item { padding: 1px 7px; min-height: 15px; border: 1px solid transparent; }
+.client menubar > item { padding: 0 6px; min-height: 20px; border: 1px solid transparent; }
 .client menubar > item:hover { border-color: white #808080 #808080 white; }
 .client menubar > item:active { border-color: #808080 white white #808080; }
+.client menubar.bitmap > item > label { opacity: 0; }
 .client button, .client scale slider, .client scrollbar slider, .client popover > contents {
     background: #c0c0c0;
     color: black;
@@ -83,18 +94,15 @@ window { background: #c0c0c0; color: black; }
 .client button:disabled { color: #808080; text-shadow: 1px 1px white; }
 .client button:disabled drawingarea { opacity: 0.4; }
 .client button.tool {
-    min-width: 55px;
-    padding: 1px 3px;
+    min-width: 52px;
+    padding: 0;
     border-color: transparent;
     box-shadow: none;
 }
 .client button.tool:hover { border-color: white #808080 #808080 white; }
-.client button.tool:active {
-    border-color: #808080 white white #808080;
-    padding: 2px 2px 0 4px;
-}
+.client button.tool:active { border-color: #808080 white white #808080; }
 .client button.tool:disabled { border-color: transparent; }
-.client .recess, .client searchentry, .client scale trough {
+.client .recess, .client .find, .client .find:focus-within, .client scale trough {
     border: 1px solid;
     border-color: #808080 white white #808080;
     box-shadow: inset 1px 1px black, inset -1px -1px #dfdfdf;
@@ -102,35 +110,32 @@ window { background: #c0c0c0; color: black; }
     color: black;
     padding: 1px;
 }
-.client searchentry { min-height: 17px; padding: 1px 4px; }
-.client searchentry text { background: white; color: black; }
-.client searchentry placeholder { color: #666; }
+.client .find, .client .find:focus-within { min-height: 18px; padding: 1px 3px; outline: none; margin: 0; }
+.client .find image { margin: 0 3px 0 0; padding: 0; min-height: 0; }
+.client .find text { background: white; color: black; min-height: 0; margin: 0; padding: 0; }
+.client .find placeholder { color: #666; }
 .client selection { background: #000080; color: white; }
-.client dropdown button { padding: 1px 4px; min-height: 17px; }
-.client dropdown arrow { color: black; }
+.client dropdown { margin: 0 4px 0 0; }
+.client dropdown button * { padding: 0; margin: 0; min-height: 0; }
+.client dropdown button {
+    padding: 1px 1px 1px 4px; min-height: 18px; background: white;
+    border-color: #808080 white white #808080;
+    box-shadow: inset 1px 1px black, inset -1px -1px #dfdfdf;
+}
+.client dropdown arrow {
+    color: black; background: #c0c0c0; margin: 0 0 0 6px; min-width: 14px; min-height: 16px;
+    border: 1px solid; border-color: #dfdfdf black black #dfdfdf;
+    box-shadow: inset 1px 1px white, inset -1px -1px #808080;
+}
 .client dropdown popover listview { background: white; color: black; }
 .client dropdown popover row:selected, .client dropdown popover row:hover,
 .client popover modelbutton:hover { background: #000080; color: white; }
-.client popover modelbutton { min-height: 20px; padding: 1px 7px; }
-.client .body98 { margin-top: 2px; background: white; }
+.client popover > contents { padding: 2px; }
+.client popover modelbutton { min-height: 18px; padding: 0 15px; }
+.client .body98 { margin-top: 1px; background: white; }
 .client .side { background: white; padding: 0 0 8px; }
-.client .sky {
-    background-color: white;
-    background-image: linear-gradient(to right, rgba(255,255,255,0.0), white 96%),
-                      linear-gradient(to bottom, rgba(255,255,255,0.0) 12%, white 100%), url("@CLOUDS@");
-    background-size: 100% 100%, 100% 100%, 215px 121px;
-    background-position: left top;
-    background-repeat: no-repeat;
-    background-origin: border-box;
-    padding: 11px 14px 5px;
-}
-.client .headline { font-size: 22px; font-weight: bold; color: black; }
-.client .rainbow {
-    min-height: 1px;
-    background: linear-gradient(to right, #ff4040 12%, #ffd900 26%, #3adb07 50%, #00ffff 65%, #0066ff 84%, white 96%);
-}
-.client .info { padding: 11px 14px 3px; }
-.client .name { color: black; font-size: 14px; font-weight: bold; }
+.client .info { padding: 12px 15px 3px; }
+.client .name { color: black; font-weight: bold; margin-top: 4px; }
 .client .artist { color: #000080; }
 .client .album { color: #333; }
 .client .status { color: #000080; font-weight: bold; margin-top: 5px; }
@@ -141,30 +146,23 @@ window { background: #c0c0c0; color: black; }
 .client scale highlight { background: #000080; min-height: 3px; }
 .client scale slider { min-width: 10px; min-height: 16px; margin: -7px -6px; }
 .client .headings { background: #c0c0c0; }
-.client .headings button { padding: 2px 5px; min-height: 16px; }
+.client .headings button {
+    padding: 0; min-height: 18px;
+    border-color: #dfdfdf black black #dfdfdf;
+    box-shadow: inset 1px 1px white, inset -1px -1px #808080;
+}
+.client .headings button:active { border-color: #808080 white white #808080; box-shadow: none; }
 .client .tracks { color: black; background: white; }
-.client .tracks > row { padding: 0; margin: 0; color: black; min-height: 23px; border: none; }
-.client .tracks > row:hover { background: #eef6ff; color: #000080; }
+.client .tracks > row { padding: 0; margin: 0; color: black; min-height: 19px; border: none; }
+.client .tracks > row:hover { background: white; color: #000080; }
 .client .tracks > row:selected { background: #000080; color: white; }
 .client .tracks > row:focus-visible { outline: 1px dotted white; outline-offset: -1px; }
-.client .cell { padding: 2px 6px; }
-.client .playing { color: #000080; font-weight: bold; }
-.client .tracks > row:selected .playing { color: white; }
 .client .empty { color: black; padding: 10px; }
-.client scrollbar, .client scrollbar trough { background: #dfdfdf; }
-.client scrollbar slider { min-width: 13px; min-height: 28px; margin: 0; }
-.client .foot { margin-top: 2px; }
-.client .panel {
-    padding: 2px 5px;
-    min-height: 15px;
-    border: 1px solid;
-    border-color: #808080 white white #808080;
-    color: black;
-}
-.client .error { color: #800000; }
+.client scrollbar, .client scrollbar trough { background: #dfdfdf; border: none; margin: 0; padding: 0; }
+.client scrollbar slider { min-width: 14px; min-height: 28px; margin: 0; padding: 0; }
 tooltip { background: #ffffe1; color: black; border: 1px solid black; }
 tooltip label { color: black; }
-""".replace("@CLOUDS@", (ASSETS / "clouds.jpg").as_uri()).encode()
+"""
 
 
 def draw_tool(_area, cr, width, height, name):
@@ -236,27 +234,53 @@ def draw_tool(_area, cr, width, height, name):
             rect(1+i, 6+i, 1, 9-2*i, 0xED1F00)
 
 
+def drawing(width, height, render, **kwargs):
+    area = Gtk.DrawingArea(content_width=width, content_height=height, **kwargs)
+    area.set_draw_func(render)
+    return area
+
+
+def draw_flag(_area, cr, width, height):
+    ui.rect(cr, 0, 0, 1, height, ui.GRAY)
+    ui.rect(cr, 1, 0, 1, height, ui.WHITE)
+    ui.rect(cr, 2, 0, width-2, height, ui.BLACK)
+    icons.draw(cr, "flag", 12, 0, 20)
+
+
+def draw_sky(_area, cr, width, height):
+    # Only the heading is shared. The live cover and controls follow the stripe.
+    cr.set_antialias(cairo.ANTIALIAS_NONE)
+    cr.rectangle(0, 0, width, height)
+    cr.clip()
+    side_content(cr, width, Listing("music:///", "My Music", "cd", []), None, 0, [])
+
+
 def toolbar_button(parent, text, action, tip):
     button = Gtk.Button(tooltip_text=tip)
     button.add_css_class("tool")
-    column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-    glyph = Gtk.DrawingArea(content_width=22, content_height=22)
-    name = Gtk.Label(label=text)
-    column.append(glyph)
-    column.append(name)
-    button.set_child(column)
+    def draw(area, cr, width, height):
+        shift = int(bool(button.get_state_flags() & Gtk.StateFlags.ACTIVE))
+        cr.translate(shift, shift)
+        cr.save()
+        draw_tool(area, cr, width, 24, text)
+        cr.restore()
+        face._label(cr, text, (width-font.width(text))//2, 25)
+    art = drawing(52, 38, draw)
+    button.set_child(art)
+    button.connect("state-flags-changed", lambda *_: art.queue_draw())
     button.connect("clicked", lambda *_: action())
     parent.append(button)
 
     def update(value):
-        if name.get_text() != value:
-            name.set_text(value)
-        glyph.set_draw_func(draw_tool, value)
-        glyph.queue_draw()
+        nonlocal text
+        text = value
+        button.update_property([Gtk.AccessibleProperty.LABEL], [value])
+        art.queue_draw()
 
     button.set_tool = update
     update(text)
     return button
+
 
 def label(text="", style="", expand=False):
     item = Gtk.Label(label=text, xalign=0, hexpand=expand)
@@ -296,7 +320,7 @@ def matching(songs, query, scope):
 
 class Picker(Gtk.ApplicationWindow):
     def __init__(self, app):
-        super().__init__(application=app, title="Dell Music", decorated=False,
+        super().__init__(application=app, title="My Music", decorated=False,
                          default_width=932, default_height=596)
         css = Gtk.CssProvider()
         css.load_from_data(CSS)
@@ -308,24 +332,30 @@ class Picker(Gtk.ApplicationWindow):
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         root.add_css_class("frame98")
         self.set_child(root)
-        self.header = caption("Dell Music", self.minimize, self.toggle_size, self.close,
+        self.header = caption("My Music", self.minimize, self.toggle_size, self.close,
                               draggable=True, icon="music")
+        self.header._strip.set_draw_func(self.paint_caption)
+        self.connect("notify::is-active", lambda *_: self.header._strip.queue_draw())
         root.append(self.header)
         client = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, vexpand=True)
         client.add_css_class("client")
         root.append(client)
+        bands = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        bands.add_css_class("bands")
+        client.append(bands)
 
-        def strip(spacing=0):
-            bar = Gtk.Box(spacing=spacing)
+        def strip():
+            bar = Gtk.Box()
             bar.add_css_class("strip")
             grip = Gtk.Box()
             grip.add_css_class("grip")
             bar.append(grip)
-            client.append(bar)
+            bands.append(bar)
             return bar
 
         menu = strip()
         menu.append(self.make_menus())
+        menu.append(drawing(40, 22, draw_flag, hexpand=True, halign=Gtk.Align.END))
         toolbar = strip()
         def divider():
             edge = Gtk.Box()
@@ -342,31 +372,23 @@ class Picker(Gtk.ApplicationWindow):
         self.locate = toolbar_button(toolbar, "Locate", self.locate_track, "Find the current track in the list")
         self.scan = toolbar_button(toolbar, "Rescan", lambda: self.send("rescan"), "Refresh the music index   F5")
 
-        address = strip(4)
+        address = strip()
         self.search = Gtk.SearchEntry(hexpand=True, placeholder_text="Track, artist or album")
+        self.search.add_css_class("find")
         self.scope = Gtk.DropDown.new_from_strings(["All fields", "Artist", "Album", "Track"])
-        address.append(label("Find"))
+        address.append(drawing(42, 22, lambda a, cr, w, h: font.draw(cr, "Find", 0, (h-10)//2, mnemonic=0)))
         address.append(self.search)
-        address.append(label("in"))
+        address.append(drawing(24, 22, lambda a, cr, w, h: font.draw(cr, "in", 8, (h-10)//2)))
         address.append(self.scope)
 
         body = Gtk.Box(vexpand=True)
         body.add_css_class("recess")
         body.add_css_class("body98")
         client.append(body)
-        side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, width_request=193, hexpand=False)
+        side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, width_request=194, hexpand=False)
         side.add_css_class("side")
         body.append(side)
-        sky = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
-        sky.add_css_class("sky")
-        logo = Gtk.DrawingArea(content_width=32, content_height=32, halign=Gtk.Align.START)
-        logo.set_draw_func(icons.draw, "music")
-        sky.append(logo)
-        sky.append(label("Now Playing", "headline"))
-        side.append(sky)
-        rule = Gtk.Box()
-        rule.add_css_class("rainbow")
-        side.append(rule)
+        side.append(drawing(194, 83, draw_sky))
         info = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         info.add_css_class("info")
         side.append(info)
@@ -403,12 +425,11 @@ class Picker(Gtk.ApplicationWindow):
         self.headings = {}
         for field, text, width in COLUMNS:
             b = Gtk.Button(hexpand=not width)
-            if width:
-                b.set_size_request(width, -1)
-            cell = label(text)
-            cell.set_ellipsize(Pango.EllipsizeMode.END)
-            cell.set_max_width_chars(2)
+            b.set_size_request(width or 90, -1)
+            cell = drawing(0, 18, self.paint_heading)
+            cell.field, cell.name = field, text
             b.set_child(cell)
+            b.update_property([Gtk.AccessibleProperty.LABEL], [text])
             b.set_tooltip_text("Sort by " + text.lower())
             b.connect("clicked", lambda _, key=field: self.sort(key))
             self.headings[field] = cell
@@ -435,14 +456,13 @@ class Picker(Gtk.ApplicationWindow):
         self.empty.set_halign(Gtk.Align.CENTER)
         self.empty.set_wrap(True)
         library.append(self.empty)
-        footer = Gtk.Box(spacing=2)
-        footer.add_css_class("foot")
-        client.append(footer)
-        self.message = label("", "panel", True)
-        self.count = label("", "panel")
-        footer.append(self.message)
-        footer.append(self.count)
-        footer.append(label("Dell Music", "panel"))
+        self.message, self.count = "", ""
+        self.footer = drawing(0, 20, self.paint_status)
+        self.footer.set_accessible_role(Gtk.AccessibleRole.STATUS)
+        resize = Gtk.GestureClick(button=1)
+        resize.connect("pressed", self.resize_corner)
+        self.footer.add_controller(resize)
+        client.append(self.footer)
         self.search.connect("search-changed", self.filter)
         self.search.connect("activate", lambda *_: self.first())
         self.scope.connect("notify::selected", self.filter)
@@ -454,6 +474,45 @@ class Picker(Gtk.ApplicationWindow):
         self.tick()
         self.timer = GLib.timeout_add_seconds(1, self.tick)
         self.connect("close-request", self.cleanup)
+
+    def paint_caption(self, _area, cr, width, height):
+        # Caption keeps its real GTK window handle and accessible button widgets.
+        cr.set_antialias(cairo.ANTIALIAS_NONE)
+        cr.translate(-4, -4)
+        cells = face.layout(width+8, self.get_height())
+        face._caption(cr, cells, width+8, self.get_title(), "cd",
+                      self.is_active(), self.maximized(), None)
+
+    def maximized(self):
+        return self.header._max.get_tooltip_text() == "Restore"
+
+    def paint_heading(self, area, cr, width, height):
+        font.draw(cr, area.name, 4, 4)
+        if self.order == area.field:
+            if self.descending:
+                face._triangle(cr, width-12, 7, 4)
+            else:
+                for i in range(4):
+                    ui.rect(cr, width-9-i, 7+i, 2*i+1, 1, ui.BLACK)
+
+    def paint_status(self, _area, cr, width, height):
+        cr.set_antialias(cairo.ANTIALIAS_NONE)
+        cr.translate(-4, 0)
+        face._status(cr, width+8, height+4, "cd",
+                     (self.count, self.state.get("status", "Stopped"), self.message), self.maximized())
+
+    def show_status(self, message):
+        if self.message != message:
+            self.message = message
+            self.footer.set_tooltip_text(message)
+            self.footer.update_property([Gtk.AccessibleProperty.LABEL], [message])
+            self.footer.queue_draw()
+
+    def resize_corner(self, click, count, x, y):
+        if self.maximized() or x < self.footer.get_width()-13 or y < 7:
+            return
+        self.get_surface().begin_resize(Gdk.SurfaceEdge.SOUTH_EAST, click.get_current_event_device(), 1,
+                                        x+4, self.get_height()-24+y, click.get_current_event_time())
 
     def make_menus(self):
         menu = Gio.Menu()
@@ -478,7 +537,30 @@ class Picker(Gtk.ApplicationWindow):
                 self.add_action(entry)
                 submenu.append(text, "win." + key)
             menu.append_submenu(name, submenu)
-        return Gtk.PopoverMenuBar.new_from_model(menu)
+        # Keep GTK's menu input, accelerators and popovers. Align the bitmap
+        # titles to their actual targets instead of estimating text extents.
+        bar = Gtk.PopoverMenuBar.new_from_model(menu)
+        targets = []
+        child = bar.get_first_child()
+        while child is not None:
+            targets.append(child)
+            child = child.get_next_sibling()
+        if len(targets) != len(groups):
+            return bar
+        def draw(_area, cr, width, height):
+            for target, (text, _) in zip(targets, groups):
+                placed, box = target.compute_bounds(bar)
+                if not placed:
+                    continue
+                name = text[1:]
+                x = round(box.get_x()) + (round(box.get_width()) - font.width(name))//2
+                face._label(cr, name, x, 6)
+                ui.rect(cr, x-1, 16, font._advance(name[0]), 1, ui.BLACK)
+        bar.add_css_class("bitmap")
+        menu_row = Gtk.Overlay()
+        menu_row.set_child(bar)
+        menu_row.add_overlay(drawing(0, 22, draw, can_target=False))
+        return menu_row
 
     def find(self):
         self.search.grab_focus()
@@ -507,8 +589,16 @@ class Picker(Gtk.ApplicationWindow):
         self.list.scroll_to(index, Gtk.ListScrollFlags.FOCUS, None)
 
     def minimize(self):
-        # Hyprland has no conventional minimized window shelf. Keep the window
-        # registered with Gtk.Application so opening My Music restores its query.
+        # Keep the task button and query in place, just as Explorer does.
+        if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+            try:
+                client = next((w for w in bar_system.hypr("clients")
+                               if w["pid"] == os.getpid() and w["class"] == APP_ID), None)
+                if client:
+                    bar_system.window_action(client["address"], "minimize")
+                    return
+            except (OSError, ValueError, subprocess.SubprocessError):
+                pass
         self.set_visible(False)
         if self.timer is not None:
             GLib.source_remove(self.timer)
@@ -518,8 +608,19 @@ class Picker(Gtk.ApplicationWindow):
         if self.timer is None:
             self.tick()
             self.timer = GLib.timeout_add_seconds(1, self.tick)
+        if self.get_mapped():
+            bar_system.recall_music()
+        else:
+            # A layer-shell desktop shortcut doesn't pass an activation token.
+            # Wait for the first frame to register the new client in Hyprland.
+            GLib.timeout_add(180, self.focus_new_window)
         self.present()
         self.search.grab_focus()
+
+    def focus_new_window(self):
+        if self.get_mapped() and not self.is_active():
+            bar_system.recall_music(new_window=True)
+        return GLib.SOURCE_REMOVE
 
     def cleanup(self, *_):
         if self.timer is not None:
@@ -566,45 +667,66 @@ class Picker(Gtk.ApplicationWindow):
         return False
 
     def setup_row(self, _factory, item):
-        row = Gtk.Box()
-        row.cells = {}
-        for key, _, width in COLUMNS:
-            cell = label("", "cell", not width)
-            cell.set_ellipsize(Pango.EllipsizeMode.END)
-            cell.set_max_width_chars(2)
-            if width:
-                cell.set_size_request(width, -1)
-            row.append(cell)
-            row.cells[key] = cell
+        row = drawing(0, 19, self.paint_row, hexpand=True)
+        row.set_accessible_role(Gtk.AccessibleRole.LABEL)
+        row.values, row.live, row.selected = {}, False, False
+        def selected(item, _pspec):
+            row.selected = item.get_selected()
+            row.queue_draw()
+        item.connect("notify::selected", selected)
         row.set_cursor_from_name("pointer")
         item.set_child(row)
+
+    def paint_row(self, row, cr, width, height):
+        icons.draw(cr, "audio", 2, 1, 16)
+        ink = ui.WHITE if row.selected else ui.NAVY if row.live else ui.BLACK
+        flexible = width - sum(w for _, _, w in COLUMNS)
+        start = 0
+        for field, _, fixed in COLUMNS:
+            col = fixed or flexible
+            x = start + (23 if field == "track" else 5)
+            start += col
+            space = start-x-5
+            text = row.values.get(field, "")
+            if not text or space < 8:
+                continue
+            if text.isascii():
+                font.draw(cr, ui.clipped(text, space), x, 4, ink)
+            else:
+                # Shape the entire field for accented titles and complex scripts.
+                layout = row.create_pango_layout(text)
+                layout.set_single_paragraph_mode(True)
+                layout.set_width(space*Pango.SCALE)
+                layout.set_ellipsize(Pango.EllipsizeMode.END)
+                cr.set_source_rgb((ink>>16)/255, (ink>>8&255)/255, (ink&255)/255)
+                cr.move_to(x, (height-layout.get_pixel_size()[1])//2)
+                PangoCairo.show_layout(cr, layout)
 
     def bind_row(self, _factory, item):
         row = item.get_child()
         song = self.songs[item.get_item().get_string()]
         self.visible[item] = (row, song)
-        row.cells["title"].set_text(title(song))
-        row.cells["artist"].set_text(song.get("artist") or "")
-        row.cells["album"].set_text(song.get("album") or "")
-        row.cells["duration"].set_text(mmss(song["duration"]) if song["duration"] else "—")
+        row.values = dict(title=title(song), artist=song.get("artist") or "", album=song.get("album") or "",
+                          duration=mmss(song["duration"]) if song["duration"] else "—")
+        row.selected = item.get_selected()
+        row.update_property([Gtk.AccessibleProperty.LABEL], [", ".join(filter(None, row.values.values()))])
         row.set_tooltip_text(f"{title(song)}\n{details(song)}")
         self.mark(row, song)
 
     def mark(self, row, song):
-        number = row.cells["track"]
-        if song["path"] == self.state.get("path") and self.state.get("status") in ("Playing", "Paused"):
-            number.set_text("▶" if self.state.get("status") == "Playing" else "Ⅱ")
-            row.add_css_class("playing")
+        status = self.state.get("status")
+        row.live = song["path"] == self.state.get("path") and status in ("Playing", "Paused")
+        if row.live:
+            row.values["track"] = "▶" if status == "Playing" else "Ⅱ"
         else:
-            row.remove_css_class("playing")
-            number.set_text(f'{song["track"]:02d}' if song.get("track") else "–")
+            row.values["track"] = f'{song["track"]:02d}' if song.get("track") else "–"
+        row.queue_draw()
 
     def sort(self, field):
         self.descending = bool(field and field == self.order and not self.descending)
         self.order = field
-        for key, text, _ in COLUMNS:
-            suffix = (" ▼" if self.descending else " ▲") if key == field else ""
-            self.headings[key].set_text(text + suffix)
+        for heading in self.headings.values():
+            heading.queue_draw()
         self.filter()
 
     def filter(self, *_):
@@ -618,7 +740,8 @@ class Picker(Gtk.ApplicationWindow):
                 return (title(song) if self.order == "title" else song.get(self.order) or "").casefold()
             paths.sort(key=sort_key, reverse=self.descending)
         self.model.splice(0, self.model.get_n_items(), paths)
-        self.count.set_text(f"{len(paths):,} of {len(self.songs):,} tracks")
+        self.count = f"{len(paths):,} of {len(self.songs):,} tracks"
+        self.footer.queue_draw()
         live = self.state.get("status") in ("Playing", "Paused")
         self.play.set_sensitive(live or bool(paths))
         self.scroll.set_visible(bool(paths))
@@ -631,9 +754,9 @@ class Picker(Gtk.ApplicationWindow):
     def send(self, *args):
         try:
             if not control(*args):
-                self.message.set_text("Dell Music is reconnecting. Please try again.")
+                self.show_status("Dell Music is reconnecting. Please try again.")
         except (OSError, ValueError) as exc:
-            self.message.set_text(str(exc))
+            self.show_status(str(exc))
 
     def first(self):
         # Enter may arrive before the delayed search-changed signal.
@@ -660,7 +783,7 @@ class Picker(Gtk.ApplicationWindow):
             elif not self.songs and old.get("scanning") != state.get("scanning"):
                 self.filter()
         except (OSError, ValueError) as exc:
-            self.message.set_text(str(exc))
+            self.show_status(str(exc))
             return True
         song = self.songs.get(state.get("path"), state)
         status = state.get("status", "Stopped")
@@ -682,6 +805,7 @@ class Picker(Gtk.ApplicationWindow):
             self.seek.set_value(position * 100 / length if length else 0)
         if status != old.get("status"):
             self.play.set_tool("Pause" if playing else "Play")
+            self.footer.queue_draw()
         self.locate.set_sensitive(state.get("path") in self.songs)
         self.play.set_tooltip_text("Pause   Ctrl+Space" if playing else "Play   Ctrl+Space")
         self.play.set_sensitive(live or bool(self.model.get_n_items()))
@@ -691,10 +815,8 @@ class Picker(Gtk.ApplicationWindow):
         self.shuffle.set_sensitive(bool(self.songs))
         self.scan.set_sensitive(not state.get("scanning"))
         error = state.get("error")
-        self.message.set_text(error or ("Refreshing the Music library…" if state.get("scanning")
-                              else "Click a track to play    •    Ctrl+F to find    •    Enter plays the first match"))
-        self.message.set_tooltip_text(error or None)
-        self.message.set_css_classes(["panel", "error"] if error else ["panel"])
+        self.show_status(error or ("Refreshing the music library..." if state.get("scanning")
+                          else "Click a track to play.   Ctrl+F to find.   Enter plays the first match."))
         if state.get("path") != old.get("path") or status != old.get("status"):
             for row, track in self.visible.values():
                 self.mark(row, track)

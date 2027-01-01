@@ -1,0 +1,9 @@
+[Icon Theme]
+Name=Memphis97
+Comment=Classic Windows pointers from BooTeresa1006's Windows 98 set
+Inherits=Adwaita
+
+# https://www.rw-designer.com/cursor-set/win98-bt1k6
+# The uploader marks the set Public Domain. Microsoft retains rights to
+# its original artwork. Default arrow and companions are reconstructions.
+# The I-beam and precision cross use a white rim in place of screen XOR.

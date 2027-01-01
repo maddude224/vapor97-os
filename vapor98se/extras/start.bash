@@ -1,4 +1,4 @@
-# A Foot --rcfile for this theme only. A long-running Foot server may open
+# A Bash --rcfile for this theme only. A long-running Foot server may open
 # one more terminal with its old settings after the theme has changed.
 if [[ ! -r $HOME/.local/state/omarchy/current/theme.name ||
       $(<"$HOME/.local/state/omarchy/current/theme.name") != vapor98se ||
@@ -41,6 +41,24 @@ LINKS
   fi
 
   [[ ! -r /proc/$PPID/comm ]] || read -r parent < "/proc/$PPID/comm"
+  # GTK4 VTE builds without sixel still use the original Fastfetch config.
+  # Reserve its logo cells with invisible Braille blanks. Each line identifies
+  # its own image row so scrolling and clearing the terminal work normally.
+  if [[ ${VAPOR98SE_BANNER:-} == native && -s $data/banner.png ]] &&
+      (( COLUMNS >= 76 && LINES >= 22 )) && command -v fastfetch >/dev/null; then
+    local logo=
+    for ((n=1; n<=16; ++n)); do
+      printf -v row '\u2800%*s\u2800%*s\u2800' "$n" '' "$((35-n))" ''
+      logo+="$row"$'\n'
+    done
+    # Fastfetch sees the Python host process. Supply the actual terminal and
+    # initial font names in memory, keeping the shared config unchanged.
+    sed 's/"type": "terminal",/"type": "terminal", "format": "MS-DOS Prompt (VTE)",/;
+         s/"type": "terminalfont",/"type": "custom", "format": "Memphis Taskbar Mono Bold",/' \
+        "$data/fetch.jsonc" |
+      fastfetch --config - --logo-type data-raw --logo "${logo%$'\n'}" 2>/dev/null && return 0
+    n=0
+  fi
   if (( COLUMNS >= 80 && LINES >= 22 )) &&
       [[ $parent == foot* || ${TERM:-} == foot* ]] &&
       [[ -s $data/banner.png ]] &&
@@ -64,3 +82,4 @@ LINKS
 }
 _v98se_greet || :
 unset -f _v98se_greet
+unset VAPOR98SE_BANNER

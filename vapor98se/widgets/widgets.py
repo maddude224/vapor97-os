@@ -28,6 +28,8 @@ os.environ.setdefault("GDK_BACKEND", "wayland")
 os.environ["GTK_THEME"] = "Adwaita"
 
 import cairo
+import calendar_face
+import cd_face
 import gi
 import psutil
 import music
@@ -189,6 +191,8 @@ class Card(Gtk.Window):
         if self.icon == "music":
             side = max(self.COVER, min(width - 44, height - 260)) if big else self.COVER
             self.cover.set_size_request(side, side)
+            if big:
+                height = min(height,side+256)
         LS.set_margin(self, LS.Edge.TOP, y)
         self.set_default_size(width, height)
         if state == "closed":
@@ -208,6 +212,12 @@ class Card(Gtk.Window):
 class ClockCard(Card):
     def __init__(self, app, **kw):
         super().__init__(app, "Date and Time", **kw)
+        from clock_face import WorldClock
+        self.world = WorldClock()
+        self.chart = self.area(self.world.draw)
+        self.chart.set_vexpand(True)
+        self.chart.set_visible(False)
+        self.body.append(self.chart)
         self.time = label("", "lcd", 0.5)
         self.time.set_vexpand(True)
         self.date = label("", "clock-date", 0.5)
@@ -215,7 +225,20 @@ class ClockCard(Card):
         self.body.append(self.date)
         self.update()
 
+    def place(self, state, width, height):
+        big = state == "large" and np is not None
+        self.chart.set_visible(big)
+        self.time.set_visible(not big)
+        self.date.set_visible(not big)
+        if not big:
+            self.world.key = self.world.chart = None
+        super().place(state, width, height)
+        self.update()
+
     def update(self):
+        if self.chart.get_visible():
+            self.chart.queue_draw()
+            return
         now = datetime.datetime.now()
         self.time.set_text(now.strftime("%H:%M:%S"))
         self.date.set_text(now.strftime("%A, %d %B %Y"))
@@ -227,57 +250,103 @@ class CalendarCard(Card):
         super().__init__(app, "Calendar", **kw)
         today = datetime.date.today()
         self.year, self.month, self.today = today.year, today.month, today
-        nav = Gtk.Box(spacing=4)
-        self.title = label("", "cal-title")
-        self.title.set_hexpand(True)
-        prev, nxt = Gtk.Button(label="‹"), Gtk.Button(label="›")
-        for b, d in ((prev, -1), (nxt, 1)):
-            b.add_css_class("flat-btn")
-            b.set_focusable(False)
-            b.connect("clicked", lambda _b, d=d: self.shift(d))
-        nav.append(self.title)
-        nav.append(prev)
-        nav.append(nxt)
-        self.body.append(nav)
-        self.grid = Gtk.Grid(column_homogeneous=True, row_homogeneous=True, row_spacing=1, column_spacing=1)
+        self.nav_pressed = None
+        self.nav = self.area(self.draw_nav,h=23)
+        nav_click = Gtk.GestureClick(button=1)
+        nav_click.connect("pressed",self.nav_press)
+        nav_click.connect("released",self.nav_release)
+        self.nav.add_controller(nav_click)
+        self.body.append(self.nav)
+        self.grid = self.area(self.draw_month)
         self.grid.set_vexpand(True)
         self.body.append(self.grid)
+        self.hover = None
+        self.overview = self.area(self.draw_year)
+        self.overview.set_vexpand(True)
+        self.overview.set_visible(False)
+        self.overview.set_tooltip_text("Click a month to open it.")
+        motion = Gtk.EventControllerMotion()
+        motion.connect("motion",self.point_month)
+        motion.connect("leave",lambda *_: self.point_month(None,-1,-1))
+        self.overview.add_controller(motion)
+        click = Gtk.GestureClick(button=1)
+        click.connect("released",self.open_month)
+        self.overview.add_controller(click)
+        self.body.append(self.overview)
+        self.build()
+
+    def place(self, state, width, height):
+        yearly = state == "large"
+        self.hover = None
+        self.grid.set_visible(not yearly)
+        self.overview.set_visible(yearly)
+        super().place(state,width,height)
+        self.build()
+
+    def draw_year(self, area, cr, width, height):
+        calendar_face.draw(cr,width,height,self.year,self.today,self.hover)
+
+    def month_at(self,x,y):
+        return calendar_face.month_at(self.overview.get_width(),self.overview.get_height(),x,y)
+
+    def point_month(self, controller, x, y):
+        month = self.month_at(x,y)
+        if self.hover != month:
+            self.hover = month
+            self.overview.set_cursor_from_name("pointer" if month else "default")
+            self.overview.queue_draw()
+
+    def open_month(self, gesture, count, x, y):
+        month = self.month_at(x,y)
+        if month and self.state=="large":
+            self.month = month
+            self.panel_group.change(self,"normal")
+
+    def go_today(self, button):
+        self.today = datetime.date.today()
+        self.year,self.month = self.today.year,self.today.month
         self.build()
 
     def shift(self, d):
-        m = self.month - 1 + d
-        self.year += m // 12
-        self.month = m % 12 + 1
+        self.year,self.month = calendar_face.shift(self.year,self.month,d,self.state=="large")
         self.build()
 
+    def draw_month(self, area, cr, width, height):
+        calendar_face.month_sheet(cr,(0,0,width,height),self.year,self.month,self.today)
+
+    def draw_nav(self, area, cr, width, height):
+        calendar_face.navigation(cr,width,self.year,self.month,self.state=="large",self.nav_pressed)
+
+    def nav_hit(self, x, y):
+        return next((d for d,b in calendar_face.nav_boxes(self.nav.get_width()).items()
+                     if calendar_face.contains(b,x,y)),None)
+
+    def nav_press(self, gesture, count, x, y):
+        self.nav_pressed = self.nav_hit(x,y)
+        self.nav.queue_draw()
+
+    def nav_release(self, gesture, count, x, y):
+        d,self.nav_pressed = self.nav_pressed,None
+        self.nav.queue_draw()
+        if d is not None and self.nav_hit(x,y)==d:
+            if d:
+                self.shift(d)
+            else:
+                self.go_today(None)
+
     def build(self):
-        child = self.grid.get_first_child()
-        while child:
-            nxt = child.get_next_sibling()
-            self.grid.remove(child)
-            child = nxt
-        self.title.set_text(f"{MONTHS[self.month - 1]} {self.year}")
-        for c, d in enumerate("MTWTFSS"):
-            self.grid.attach(label(d, "cal-dow", 0.5), c, 0, 1, 1)
-        weeks = calendar.Calendar(0).monthdatescalendar(self.year, self.month)
-        while len(weeks) < 6:
-            weeks.append([weeks[-1][-1] + datetime.timedelta(days=i + 1) for i in range(7)])
-        for r, week in enumerate(weeks):
-            for c, day in enumerate(week):
-                lb = label(str(day.day), "cal-day", 0.5)
-                if day.month != self.month:
-                    lb.add_css_class("cal-out")
-                if day == self.today:
-                    lb.add_css_class("cal-today")
-                elif c >= 5:
-                    lb.add_css_class("cal-we")
-                self.grid.attach(lb, c, r + 1, 1, 1)
+        self.nav.queue_draw()
+        self.grid.queue_draw()
+        self.overview.queue_draw()
 
     def update(self):
         t = datetime.date.today()
         if t != self.today:  # midnight passed
+            if (self.year,self.month)==(self.today.year,self.today.month):
+                self.year,self.month = t.year,t.month
+            elif self.state=="large" and self.year==self.today.year:
+                self.year = t.year
             self.today = t
-            self.year, self.month = t.year, t.month
             self.build()
 
 
@@ -382,10 +451,12 @@ class MediaCard(Card):
         ov.set_cursor_from_name("pointer")
         ov.set_tooltip_text("Browse Dell Music")
         clickable(ov, self.cover_click)
-        self.title = label("—", "m-title", ellipsize=True)
-        self.artist = label("", "m-artist", ellipsize=True)
-        self.body.append(self.title)
+        self.artist = cd_face.Line(caption="Artist:")
+        self.album = cd_face.Line(caption="Album:")
+        self.title = cd_face.Line(caption="Track:")
         self.body.append(self.artist)
+        self.body.append(self.album)
+        self.body.append(self.title)
         self.frac, self.playing = 0.0, False
         self.prog = self.area(self._draw_prog, -1, 10)
         self.prog.set_margin_top(4)
@@ -394,8 +465,7 @@ class MediaCard(Card):
         self.prog.add_controller(seek)
         self.body.append(self.prog)
         times = Gtk.Box()
-        self.t_pos, self.t_len = label("0:00", "m-time"), label("0:00", "m-time", 1.0)
-        self.t_len.set_hexpand(True)
+        self.t_pos,self.t_len = cd_face.Line("0:00"),cd_face.Line("0:00",align=1)
         times.append(self.t_pos)
         times.append(self.t_len)
         self.body.append(times)
@@ -410,8 +480,7 @@ class MediaCard(Card):
         for b, tip in zip((self.b_prev, self.b_play, self.b_next),
                           ("Previous track", "Play or pause", "Next track")):
             b.set_tooltip_text(tip)
-        browse = Gtk.Button(label="Open Library…")
-        browse.add_css_class("library")
+        browse = cd_face.library_button()
         browse.connect("clicked", lambda *_: self.cover_click())
         self.body.append(browse)
         self.art_key = None
@@ -430,7 +499,7 @@ class MediaCard(Card):
     def pc(self, cmd):
         if self.source == "dell":
             if not music.control(cmd):
-                self.artist.set_text("Reconnecting to player…")
+                self.title.set_text("Reconnecting to player...")
                 subprocess.Popen(["systemctl", "--user", "start", "vapor98se-music.service"])
         else:
             subprocess.Popen([os.path.join(HERE, "vapor98se-media"), cmd], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -493,8 +562,9 @@ class MediaCard(Card):
             b.active = live
             b.queue_draw()
         if not live:
-            self.title.set_text("Dell Music")
-            self.artist.set_text(state.get("error") or ("Reading library…" if state.get("scanning") else "Click the cover to browse"))
+            self.artist.set_text("Dell Music")
+            self.album.set_text("")
+            self.title.set_text(state.get("error") or ("Reading library..." if state.get("scanning") else "Click the cover to browse"))
             self.frac, self.playing = 0.0, False
             if self.art_key != "idle":
                 self.set_cover(os.path.join(HERE, "idle.png"))
@@ -506,13 +576,10 @@ class MediaCard(Card):
             self.b_play.queue_draw()
             return
         status, artist, title, art, length, pos, album = p
-        self.title.set_text(title or "—")
-        subtitle = "  /  ".join(t for t in (artist, album) if t)
-        if self.source == "dell" and state.get("error"):
-            subtitle = state["error"]
-        self.artist.set_text(subtitle)
-        self.artist.set_tooltip_text(subtitle)
-        self.title.set_tooltip_text(title)
+        self.artist.set_text(artist)
+        self.album.set_text(album)
+        error = state.get("error") if self.source=="dell" else ""
+        self.title.set_text(error or title or "-")
         self.playing = status == "Playing"
         self.b_play.kind = "pause" if self.playing else "play"
         self.b_play.queue_draw()
@@ -1132,8 +1199,10 @@ class TodoCard(Card):
 
 
 def clickable(card, fn):
-    g = Gtk.GestureClick()
-    g.connect("released", lambda *_: fn())
+    # These are single-click launchers. A second release in the same
+    # double-click must not start a second activation.
+    g = Gtk.GestureClick(button=1)
+    g.connect("released", lambda _, count, x, y: fn() if count == 1 else None)
     card.add_controller(g)
 
 

@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 import os
 from pathlib import Path
-import subprocess
+import sys
 import time
 
 os.environ.setdefault("GSK_RENDERER", "cairo")
@@ -16,28 +16,23 @@ gi.require_version("Gdk", "4.0")
 from gi.repository import Gdk, Gio, GLib, Gtk
 
 import display_background as bg
+import bar_system
 import display_controls as ui
+import display_dialogs as dialogs
+import display_modes as modes
+import display_settings as ds
+from display_pages import DisplayPages, FIRST
 import display_face as face
 import display_patterns as patterns
 import display_type as font
+import saver_config
+import saver_face
+from saver_page import SaverPage
 
 APP_ID = "org.vapor98se.Display"
 TABS = ("Background","Screen Saver","Appearance","Effects","Web","Settings")
-COLORS = (0x000000,0x800000,0x008000,0x808000,0x000080,0x800080,0x008080,0x808080,
-          0xc0c0c0,0xff0000,0x00ff00,0xffff00,0x0000ff,0xff00ff,0x00ffff,0xffffff)
-PAGES = {
-    1: {"saver": ((39,278,182,23), "Enable screen saver"),
-        "test": ((277,278,86,23), "Preview")},
-    2: {"teal": ((283,349,80,23), "Default")},
-    3: {},
-    4: {"html": ((39,344,112,23), "Browse...")},
-    5: {"refresh": ((277,350,86,23), "Refresh")},
-}
-
-
-def saver_enabled():
-    return subprocess.run(["omarchy-toggle-enabled","screensaver-off"],
-                          capture_output=True,timeout=3).returncode != 0
+PAGE_FLAGS = {"--background":0,"--saver":1,"--appearance":2,"--effects":3,
+              "--web":4,"--web-new":4,"--settings":5,"--power":1}
 
 
 def background_controls(cr, items, top, selected, focused, pressed, mode, disabled):
@@ -45,7 +40,7 @@ def background_controls(cr, items, top, selected, focused, pressed, mode, disabl
     ui.combo(cr,mode,disabled,focused=="mode",pressed)
 
 
-class Display(Gtk.ApplicationWindow):
+class Display(Gtk.ApplicationWindow, DisplayPages, SaverPage):
     def __init__(self, app):
         super().__init__(application=app, title="Display Properties",
                          decorated=False, resizable=False,
@@ -65,11 +60,13 @@ class Display(Gtk.ApplicationWindow):
         self.size, self.info = bg.monitor()
         self.items = bg.catalog()
         self.saved = self.options = bg.load_options(self.items)
-        self.saved_saver = self.saver = saver_enabled()
+        self.init_saver()
+        self.init_pages()
         self.selected = next(i for i,item in enumerate(self.items) if item.key==self.options.key)
         self.reveal()
         self.request_preview()
         self.connect("close-request",self.closing)
+        self.connect("notify::is-active",lambda *_: self.repaint())
         click = Gtk.GestureClick(button=1)
         click.connect("pressed",self.press)
         click.connect("released",self.release)
@@ -90,7 +87,7 @@ class Display(Gtk.ApplicationWindow):
 
     @property
     def dirty(self):
-        return self.options != self.saved or self.saver != self.saved_saver
+        return self.options != self.saved or self.saver != self.saved_saver or self.page_dirty
 
     @property
     def fixed(self):
@@ -103,6 +100,16 @@ class Display(Gtk.ApplicationWindow):
     def closing(self, *_):
         if self.busy:
             return True
+        if isinstance(self.dialog,dialogs.Dialog):
+            self.dialog.result = False
+            self.finish_dialog()
+            return True
+        if self.dialog:
+            self.dialog = None
+            self.repaint()
+            return True
+        if self.star_timer:
+            GLib.source_remove(self.star_timer)
         self.pool.shutdown(wait=False,cancel_futures=True)
         return False
 
@@ -157,6 +164,7 @@ class Display(Gtk.ApplicationWindow):
         self.menu = None
         self.tab = n % len(TABS)
         self.focused = "tabs"
+        self.saver_tab()
         self.repaint()
 
     def choose(self,path):
@@ -173,39 +181,75 @@ class Display(Gtk.ApplicationWindow):
             self.message("Cannot open this picture",str(exc))
 
     def dropped(self, _, file, x,y):
-        if self.busy or not file.get_path():
+        if self.busy or self.dialog or not file.get_path():
             return False
         self.choose(file.get_path())
         return True
 
-    def browse(self,html=False):
-        dialog = Gtk.FileDialog(title="Browse", modal=True)
-        kinds = Gio.ListStore.new(Gtk.FileFilter)
-        for label,exts in (("Pictures and HTML", bg.HTML if html else bg.IMAGES|bg.VIDEOS|bg.HTML),
-                           ("All files",{"*"})):
-            item = Gtk.FileFilter()
-            item.set_name(label)
-            for ext in exts:
-                if ext=="*":
-                    item.add_pattern("*")
-                else:
-                    item.add_suffix(ext[1:])
-            kinds.append(item)
-        dialog.set_filters(kinds)
-        dialog.set_default_filter(kinds.get_item(0))
+    def browse(self,callback=None,file_filter=None):
+        from notepad_chooser import choose
         folder = bg.HOME / "Pictures"
-        if folder.is_dir():
-            dialog.set_initial_folder(Gio.File.new_for_path(str(folder)))
-        def chosen(d,result):
+        choose(self,False,folder if folder.is_dir() else bg.HOME,callback or self.choose,
+               file_filter=file_filter or ("Pictures and HTML",bg.IMAGES|bg.VIDEOS|bg.HTML))
+
+    def finish_dialog(self):
+        if not isinstance(self.dialog,dialogs.Dialog):
+            return SaverPage.finish_dialog(self)
+        if self.dialog.result is not None:
+            dialog,self.dialog = self.dialog,None
+            dialog.complete()
+        self.repaint()
+
+    def begin_trial(self,close):
+        self.busy = True
+        def start():
+            bg.assert_theme()
+            return modes.begin(self.info,self.output_mode)
+        def ready(job):
+            self.busy = False
             try:
-                file = d.open_finish(result)
-            except GLib.Error as exc:
-                if not exc.matches(Gtk.DialogError.quark(),Gtk.DialogError.DISMISSED):
-                    self.message("Browse",exc.message)
-                return
-            if file and file.get_path():
-                self.choose(file.get_path())
-        dialog.open(self,None,chosen)
+                self.trial = job.result()
+            except Exception as exc:
+                self.message("Unable to test the display",str(exc))
+                self.setup_modes()
+                self.repaint()
+                return False
+            def answered(keep,_):
+                self.busy = True
+                self.pool.submit(modes.finish,self.trial,keep).add_done_callback(
+                    lambda f:GLib.idle_add(finished,f))
+            shown = self.dialog = dialogs.Dialog("Display Properties",answered,confirm=True,
+                lines=("Your desktop has been reconfigured.",
+                       "Do you want to keep these settings?"))
+            shown.deadline = time.monotonic()+modes.DURATION
+            def tick():
+                if self.dialog is not shown:
+                    return False
+                if time.monotonic()>=shown.deadline or self.trial.poll() is not None:
+                    shown.result = False
+                    self.finish_dialog()
+                    return False
+                self.repaint()
+                return True
+            GLib.timeout_add(250,tick)
+            self.repaint()
+            return False
+        def finished(job):
+            self.busy = False
+            self.trial = None
+            try:
+                kept = job.result()
+                self.size,self.info = bg.monitor()
+                self.setup_modes()
+                self.request_preview()
+                if kept:
+                    self.commit(close)
+            except Exception as exc:
+                self.message("Display Properties",str(exc))
+                self.setup_modes()
+            self.repaint()
+            return False
+        self.pool.submit(start).add_done_callback(lambda f: GLib.idle_add(ready,f))
 
     def commit(self,close):
         if self.busy:
@@ -214,22 +258,27 @@ class Display(Gtk.ApplicationWindow):
             if close:
                 self.close()
             return
+        if self.output_mode!=modes.current(self.info):
+            self.begin_trial(close)
+            return
         self.busy = True
         self.paper.set_cursor_from_name("wait")
         self.repaint()
         desired, previous = self.options, self.saved
         saver, old_saver = self.saver, self.saved_saver
+        changes = {k:v for k,v in vars(self.prefs).items() if v!=getattr(self.saved_prefs,k)}
         def save():
             bg.assert_theme()
             if desired != previous:
                 bg.apply(desired,self.size)
-            if saver != old_saver and saver != saver_enabled():
-                bg.command("omarchy-toggle-screensaver")
+            if saver != old_saver:
+                saver_config.sync("apply",saver)
+            return ds.update(**changes) if changes else ds.load()
         def finished(job):
             self.busy = False
             self.paper.set_cursor(None)
             try:
-                job.result()
+                self.saved_prefs = self.prefs = job.result()
             except Exception as exc:
                 self.message("Unable to apply display settings",str(exc))
             else:
@@ -256,6 +305,13 @@ class Display(Gtk.ApplicationWindow):
         key,_,labels,_ = self.menu
         self.menu = None
         value = labels[index]
+        if self.tab>=2 or key=="effect":
+            self.page_pick(key,value)
+            return
+        if key=="choice":
+            self.saver = replace(self.saver,mode=index)
+            self.focused = "choice"
+            return
         if key=="mode":
             self.options = replace(self.options,mode=value)
         else:
@@ -285,15 +341,13 @@ class Display(Gtk.ApplicationWindow):
                 continue
             if ui.contains(bounds,x,y):
                 return key if key!="apply" or self.dirty else None
+        if self.tab==1:
+            key = saver_face.hit(saver_face.PAGE,x,y)
+            return key if key and saver_face.enabled(key,self.saver) else None
         if self.tab:
-            for key,(bounds,_) in PAGES[self.tab].items():
-                if ui.contains(bounds,x,y):
-                    return key
-            if self.tab==2 and 45<=x<357 and 273<=y<335:
-                return ("color",int((x-45)//39 + 8*((y-273)//31)))
-            if self.tab==3 and 40<=x<354 and 266<=y<366 and not self.items[self.selected].movie:
-                return ("effect",int((y-266)//25))
-            return None
+            return self.page_hit(x,y)
+        if ui.contains((126,77,152,112),x,y) and not self.items[self.selected].movie:
+            return "effect"
         if ui.contains(ui.COMBO,x,y) and not self.fixed:
             return "mode"
         if 287<=y<379:
@@ -315,7 +369,13 @@ class Display(Gtk.ApplicationWindow):
     def press(self,gesture,count,x,y):
         if self.busy:
             return
+        if self.dialog:
+            self.dialog.press(x,y)
+            self.repaint()
+            return
         what = self.hit(x,y)
+        if self.tab==1 and self.focused=="wait" and what!="wait":
+            self.wait_entry = str(self.saver.wait)
         if what == "drag":
             self.get_surface().begin_move(gesture.get_current_event_device(),1,x,y,
                                           gesture.get_current_event_time())
@@ -336,9 +396,14 @@ class Display(Gtk.ApplicationWindow):
         elif isinstance(what,str) and what!="outside":
             self.focused = what
         self.pressed = what
+        self.page_motion(x)
         self.repaint()
 
     def release(self,gesture,count,x,y):
+        if self.dialog:
+            self.dialog.release(x,y)
+            self.finish_dialog()
+            return
         what,self.pressed = self.pressed,None
         if self.busy:
             return
@@ -347,7 +412,14 @@ class Display(Gtk.ApplicationWindow):
         self.repaint()
 
     def motion(self,_,x,y):
-        if self.pressed=="thumb":
+        if self.dialog:
+            if hasattr(self.dialog,"motion"):
+                self.dialog.motion(x)
+                self.repaint()
+            return
+        if self.pressed=="area":
+            self.page_motion(x)
+        elif self.pressed=="thumb":
             self.top = max(0,min(self.last,round((y-self.grab-303)*self.last/46)))
             self.repaint()
         elif self.menu:
@@ -359,8 +431,19 @@ class Display(Gtk.ApplicationWindow):
     def scroll(self,_,dx,dy):
         if self.busy:
             return True
+        if self.dialog:
+            if hasattr(self.dialog,"scroll"):
+                self.dialog.scroll(1 if dy>0 else -1)
+                self.repaint()
+            return True
         if self.menu:
             self.menu_step(1 if dy>0 else -1)
+        elif self.tab>=2:
+            self.page_key("Down" if dy>0 else "Up",False)
+            self.repaint()
+        elif self.tab==1 and self.saver.mode==1:
+            self.wait_step(-1 if dy>0 else 1)
+            self.repaint()
         elif not self.tab:
             self.top = max(0,min(self.last,self.top+(2 if dy>0 else -2)))
             self.repaint()
@@ -373,30 +456,20 @@ class Display(Gtk.ApplicationWindow):
                 self.set_tab(n)
             elif action=="pick":
                 self.pick(n)
-            elif action=="color":
-                self.options = replace(self.options,color=COLORS[n])
-                self.request_preview()
-            elif action=="effect":
-                self.options = replace(self.options,effect=bg.EFFECTS[n])
-                self.request_preview()
+            elif self.tab>=2:
+                self.page_action(what)
         elif what in ("ok","apply"):
             self.commit(what=="ok")
         elif what in ("cancel","close"):
             self.close()
-        elif what in ("browse","html"):
-            self.browse(what=="html")
+        elif what=="browse":
+            self.browse()
         elif what in ("pattern","mode"):
             self.popup(what)
-        elif what=="teal":
-            self.options = replace(self.options,color=bg.TEAL)
-            self.request_preview()
-        elif what=="test":
-            subprocess.Popen(["omarchy-launch-screensaver","force"])
-        elif what=="saver":
-            self.saver = not self.saver
-        elif what=="refresh":
-            self.size,self.info = bg.monitor()
-            self.request_preview()
+        elif self.tab==1:
+            self.saver_action(what)
+        elif self.tab>=2 or what=="effect":
+            self.page_action(what)
         elif what=="help":
             self.message("Display Properties",
                 "Choose a picture to preview it on the monitor. Use Home to select (None), "
@@ -413,7 +486,12 @@ class Display(Gtk.ApplicationWindow):
     def key(self,_,sym,code,state):
         if self.busy:
             return True
-        key = Gdk.keyval_name(sym)
+        key = Gdk.keyval_name(sym) or ""
+        if self.dialog:
+            self.dialog.key(key,bool(state & Gdk.ModifierType.SHIFT_MASK),
+                            bool(state & Gdk.ModifierType.ALT_MASK))
+            self.finish_dialog()
+            return True
         step = {"Up":-1,"Left":-1,"Down":1,"Right":1,"Page_Up":-5,"Page_Down":5,
                 "Home":-len(self.items)-20,"End":len(self.items)+20}
         if self.menu:
@@ -425,6 +503,12 @@ class Display(Gtk.ApplicationWindow):
                 self.menu = None
             self.repaint()
             return True
+        if self.tab>=2 and self.page_key(key,bool(state & Gdk.ModifierType.ALT_MASK)):
+            self.repaint()
+            return True
+        if self.tab==1 and self.saver_key(key,bool(state & Gdk.ModifierType.ALT_MASK)):
+            self.repaint()
+            return True
         if key=="Escape":
             self.close()
         elif key=="F1":
@@ -434,12 +518,13 @@ class Display(Gtk.ApplicationWindow):
             if state & Gdk.ModifierType.CONTROL_MASK:
                 self.set_tab(self.tab+direction)
             else:
-                order = ["tabs"]+(list(PAGES[self.tab]) if self.tab else ["list","browse","pattern"]+
+                order = ["tabs"]+(self.saver_order() if self.tab==1 else self.page_order() if self.tab else ["list","browse","pattern"]+
                          ([] if self.fixed else ["mode"]))+["ok","cancel"]+(["apply"] if self.dirty else [])
                 i = order.index(self.focused) if self.focused in order else 0
                 self.focused = order[(i+direction)%len(order)]
         elif state & Gdk.ModifierType.ALT_MASK:
-            action = {"a":"apply","b":"browse","p":"pattern","d":"mode","s":"list"}.get(key.lower())
+            actions = {"a":"apply"} if self.tab else {"a":"apply","b":"browse","p":"pattern","d":"mode","s":"list"}
+            action = actions.get(key.lower())
             if action=="list":
                 self.set_tab(0)
                 self.focused="list"
@@ -474,67 +559,22 @@ class Display(Gtk.ApplicationWindow):
         self.repaint()
         return True
 
-    def other_page(self,cr):
-        if self.tab==1:
-            ui.group(cr,(24,249,357,145),"Screen saver")
-            ui.bevel(cr,(42,283,13,13),inset=True,fill=ui.WHITE)
-            if self.saver:
-                font.draw(cr,"X",45,285)
-            font.draw(cr,"Enable Omarchy screen saver",62,285)
-            font.draw(cr,"Preview starts the screen saver on all displays.",40,323)
-            font.draw(cr,"Move the mouse to return to the desktop.",40,344)
-        elif self.tab==2:
-            ui.group(cr,(24,249,357,145),"Desktop color")
-            for i,color in enumerate(COLORS):
-                x,y = 45+39*(i%8),273+31*(i//8)
-                ui.bevel(cr,(x,y,35,27),inset=True,fill=color)
-                if color==self.options.color:
-                    ui.focus_rect(cr,(x-2,y-2,39,31))
-            font.draw(cr,"Visible with (None), Center or Fit.",44,356)
-        elif self.tab==3:
-            ui.group(cr,(24,249,357,145),"Wallpaper effects")
-            for n,choice in enumerate(bg.EFFECTS):
-                y=273+25*n
-                ui.bevel(cr,(42,y-2,13,13),inset=True,fill=ui.WHITE)
-                if choice==self.options.effect:
-                    ui.rect(cr,46,y+2,5,5,ui.BLACK)
-                font.draw(cr,choice,62,y,ui.GRAY if self.items[self.selected].movie else ui.BLACK)
-            font.draw(cr,"Effects apply to still pictures.",40,371)
-        elif self.tab==4:
-            ui.group(cr,(24,249,357,145),"Web")
-            font.draw(cr,"Use the background or first local picture in an HTML",40,276)
-            font.draw(cr,"document. The picture must be in the same folder",40,292)
-            font.draw(cr,"or one of its subfolders.",40,308)
-            font.draw(cr,"Scripts and online content are ignored.",161,351)
-        else:
-            ui.group(cr,(24,249,357,145),"Display")
-            lines=[self.info.get("description") or self.info["name"],
-                   f"Desktop area    {self.size[0]} by {self.size[1]} pixels",
-                   f"Refresh rate    {self.info['refreshRate']:.2f} Hz",
-                   f"Scale    {self.info['scale']:g}x",
-                   self.info.get("currentFormat","")]
-            for i,line in enumerate(lines):
-                font.draw(cr,ui.clipped(line,315),41,269+21*i)
-        for key,(bounds,label) in PAGES[self.tab].items():
-            if key!="saver":
-                ui.button(cr,bounds,label,down=self.pressed==key,focus=self.focused==key)
-            elif self.focused==key:
-                ui.focus_rect(cr,bounds)
-
     def draw(self,area,cr,w,h):
         cr.set_antialias(cairo.ANTIALIAS_NONE)
-        face.draw(cr,self.tab,self.pressed)
-        if self.tab:
+        face.draw(cr,self.tab,self.pressed,not self.dialog and self.is_active())
+        if self.tab==1:
             face.monitor(cr)
-            self.other_page(cr)
+            saver_face.draw(cr,self)
+        elif self.tab:
+            self.draw_page(cr)
         else:
             background_controls(cr,self.items,self.top,self.selected,self.focused,
                                 self.pressed,self.options.mode,self.fixed)
-        if self.preview_image is not None:
+        if not self.tab and self.preview_image is not None:
             cr.set_source_surface(self.preview_image,126,77)
             cr.rectangle(126,77,152,112)
             cr.fill()
-        elif self.error:
+        elif not self.tab and self.error:
             font.draw(cr,"Preview unavailable",154,128,ui.WHITE)
         for key,(bounds,label,left) in ui.BUTTONS.items():
             if self.tab and key in ("browse","pattern"):
@@ -547,14 +587,46 @@ class Display(Gtk.ApplicationWindow):
             ui.focus_rect(cr,(a+4,32,b-a-8,15))
         if self.menu:
             ui.popup(cr,*self.menu[1:])
+        if self.dialog:
+            self.dialog.draw(cr)
 
 
-def activate(app):
-    current = next((w for w in app.get_windows() if isinstance(w, Display)),None)
-    (current or Display(app)).present()
+def command_line(app,command):
+    args = command.get_arguments()[1:]
+    flag = args[0] if args else "--background"
+    if flag not in PAGE_FLAGS or len(args)>1:
+        return 2
+    current = next((w for w in app.get_windows() if isinstance(w,Display)),None)
+    window = current or Display(app)
+    window.present()
+    if current:
+        GLib.idle_add(bar_system.recall_applet,APP_ID)
+    if not window.dialog and not window.busy:
+        page = PAGE_FLAGS[flag]
+        if window.prefs==window.saved_prefs:
+            window.prefs = window.saved_prefs = ds.load()
+        window.set_tab(page)
+        window.focused = FIRST.get(page,"choice" if page else "list")
+        if flag=="--power":
+            window.saver_action("power")
+            window.repaint()
+        if flag=="--web-new":
+            window.prefs = replace(window.prefs,web=True)
+            if window.enabled("new"):
+                window.page_action("new")
+    return 0
+
+
+def startup(app):
+    from notepad import CSS
+    style = Gtk.CssProvider()
+    style.load_from_data(CSS)
+    Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(),style,
+                                              Gtk.STYLE_PROVIDER_PRIORITY_USER)
 
 
 if __name__ == "__main__":
-    app = Gtk.Application(application_id=APP_ID)
-    app.connect("activate",activate)
-    app.run(None)
+    app = Gtk.Application(application_id=APP_ID,flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
+    app.connect("startup",startup)
+    app.connect("command-line",command_line)
+    raise SystemExit(app.run(sys.argv))

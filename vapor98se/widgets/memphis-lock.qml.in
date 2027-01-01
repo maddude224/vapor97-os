@@ -1,0 +1,107 @@
+    // Protected Starfield runs on the native secure surface. The normal
+    // password field keeps focus and the original lock timeout still applies.
+    QIO.FileView {
+      id: saverRequest
+      property bool protectedSaver: false
+      onPathChanged: protectedSaver = false
+      // LockView can predate a lock request. Bind the read to each new
+      // secure surface so a previous request cannot persist after unlock.
+      path: root.inputEnabled && root.loadBackground
+        ? QS.Quickshell.env("XDG_RUNTIME_DIR") + "/vapor97-saver.json" : ""
+      preload: true
+      printErrors: false
+      onLoaded: Qt.callLater(startField)
+      function startField() {
+        try {
+          const request = JSON.parse(text())
+          const age = Date.now() / 1000 - request.issued
+          if (root.inputEnabled && root.loadBackground && request.protect && age >= 0
+              && age < 8 && root.passwordText.length === 0) {
+            protectedSaver = true
+            sky.starCount = request.stars
+            sky.warpSpeed = request.speed
+            sky.visible = true
+            console.log("Memphis protected Starfield started")
+          }
+        } catch (_) { console.warn("Unable to read the Starfield request") }
+      }
+    }
+    MemphisStarfield {
+      id: sky
+      anchors.fill: parent
+      visible: false
+      running: visible
+      z: 3
+      MouseArea {
+        anchors.fill: parent
+        cursorShape: Qt.BlankCursor
+        hoverEnabled: true
+        acceptedButtons: Qt.AllButtons
+        property point start: Qt.point(-1,-1)
+        onEntered: start = Qt.point(mouseX,mouseY)
+        onPositionChanged: mouse => {
+          if (start.x < 0) start = Qt.point(mouse.x, mouse.y)
+          else if (Math.abs(mouse.x - start.x) > 1 || Math.abs(mouse.y - start.y) > 1) root.wakeRequested()
+        }
+        onPressed: root.wakeRequested()
+        onWheel: root.wakeRequested()
+      }
+    }
+    Item {
+      id: inputField
+      width: 284
+      height: 102
+      anchors.centerIn: parent
+      property bool resting: false
+      property point restAt: Qt.point(0, 0)
+      opacity: resting ? 0 : 1
+
+      // Only dismiss the panel. The native session lock keeps keyboard focus.
+      function dismiss(button, mouse) {
+        restAt = button.mapToItem(inputField.parent, mouse.x, mouse.y)
+        root.clearPassword()
+        root.clearFailureRequested()
+        root.forcePasswordFocus()
+        resting = true
+      }
+      function moved(x, y) {
+        // A newly exposed MouseArea receives a synthetic hover at the release point.
+        return !resting || Math.abs(x - restAt.x) > 2 || Math.abs(y - restAt.y) > 2
+      }
+      Connections {
+        target: root
+        function onWakeRequested() { sky.visible = false; inputField.resting = false }
+      }
+
+      Image {
+        anchors.fill: parent
+        smooth: false
+        readonly property string stateName: ok.pressed && ok.containsMouse ? "ok"
+          : cancel.pressed && cancel.containsMouse ? "cancel"
+          : closeBox.pressed && closeBox.containsMouse ? "close" : "normal"
+        source: Qt.resolvedUrl((saverRequest.protectedSaver ? "saver-" : "memphis-") + stateName + ".png")
+      }
+      MouseArea {
+        id: ok
+        x: 196; y: 34; width: 75; height: 23
+        enabled: passwordInput.enabled && !inputField.resting
+        onClicked: { root.wakeRequested(); passwordInput.accepted() }
+      }
+      MouseArea {
+        id: cancel
+        x: 196; y: 63; width: 75; height: 23
+        enabled: ok.enabled
+        onClicked: mouse => inputField.dismiss(cancel, mouse)
+      }
+      MouseArea {
+        id: closeBox
+        x: 263; y: 5; width: 16; height: 14
+        enabled: ok.enabled
+        onClicked: mouse => inputField.dismiss(closeBox, mouse)
+      }
+      MouseArea {
+        anchors.fill: parent
+        z: 1
+        visible: inputField.resting
+        onClicked: root.wakeRequested()
+      }

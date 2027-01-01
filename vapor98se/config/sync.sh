@@ -13,6 +13,10 @@ read -r current < "$name"
 service() { systemctl --user "$@"; }
 v1="$HOME/.local/state/vapor98"
 v1_unit="$HOME/.config/systemd/user/vapor98-sync.service"
+skin="$HOME/.local/share/vapor98se-kit/widgets/lock_skin.py"
+kit_saver="$HOME/.local/share/vapor98se-kit/widgets/saver_config.py"
+widgets="$HOME/.local/share/vapor98se-kit/widgets"
+editor="$HOME/.local/share/vapor98se-kit/widgets/notepad_default.py"
 
 if [[ $current == vapor98se ]]; then
   # Wait for the first edition to release the bar and original services.
@@ -40,8 +44,18 @@ if [[ $current == vapor98se ]]; then
         omarchy-bar position bottom ;;
     esac
   fi
+  python3 -B "$widgets/cursor_sync.py" on || echo "Mouse pointer start deferred." >&2
+  python3 -B "$widgets/mouse_model.py" on || echo "Mouse settings deferred." >&2
   service start vapor98se-music.service vapor98se-widgets.service vapor98se-taskbar.service
+  python3 -B "$editor" on || echo "Could not set Notepad as the editor." >&2
+  python3 -B "$skin" on || echo "Screen saver style deferred." >&2
+  python3 -B "$kit_saver" on || echo "Screen saver start deferred." >&2
 else
+  python3 -B "$widgets/mouse_model.py" off || echo "Mouse settings restore deferred." >&2
+  python3 -B "$widgets/cursor_sync.py" off || echo "Pointer restore deferred." >&2
+  python3 -B "$kit_saver" off || echo "Screen saver restore deferred." >&2
+  python3 -B "$editor" off || echo "Check the previous editor preference." >&2
+  python3 -B "$skin" off || echo "Screen saver restore deferred." >&2
   # The service restores the stock bar in ExecStopPost, before the previous
   # theme takes charge of the bar position.
   service stop vapor98se-taskbar.service

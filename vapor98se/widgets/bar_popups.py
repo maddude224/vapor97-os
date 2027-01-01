@@ -27,6 +27,33 @@ def _center(cr, text, cx, y, ink=BLACK):
     font.draw(cr, text, cx - font.width(text)//2, y, ink)
 
 
+def language_geometry(items, available):
+    # The language list has a marker, a 16px badge, then a text column.
+    # The right-click menu only needs the standard menu text inset.
+    margin = 75 if items[0][0] else 42
+    width = min(available, max(font.width(name) for _, name, _ in items) + margin)
+    rows = [(3, 3+i*18, width-6, 18) for i in range(len(items))]
+    return width, len(items)*18+6, rows
+
+
+def draw_language(cr, panel, active):
+    bevel(cr, (0, 0, panel.w, panel.h), scroll=True)
+    for i, (row, item) in enumerate(zip(panel.rows, panel.items)):
+        x, y, w, h = row
+        code, name, action = item
+        ink = BLACK
+        if i == panel.selected:
+            rect(cr, x, y, w, h, NAVY)
+            ink = WHITE
+        if code:
+            if i == active:
+                for dx in range(4):
+                    rect(cr, x+3+dx, y+5+dx, 1, 7-2*dx, ink)
+            bar_face.language_badge(cr, code, x+13, y+1)
+        left = 43 if code else 18
+        font.draw(cr, clipped(name, w-left-5), x+left, y+5, ink, None if code else 0)
+
+
 def draw_clock(cr, year, month, now):
     cr.save()
     bevel(cr, (0, 0, *CLOCK), scroll=True)

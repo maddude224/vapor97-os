@@ -52,7 +52,8 @@ def _bold(cr, word, x, y, color):
         x += 2 if ch == "D" else 1
 
 
-def _caption(cr, pressed):
+def _caption(cr, pressed, active=True):
+    from display_settings import custom_caption
     # Two-pixel bands are aligned to the window, with a one-pixel band
     # at each end. The final button strip is a solid blue.
     for i in range(1, 183):
@@ -60,8 +61,11 @@ def _caption(cr, pressed):
         _rect(cr, (r << 16) | (g << 8) | (128 + b), max(3, i * 2), 3,
               1 if i in (1, 182) else 2, 18)
     _rect(cr, 0x1084D0, 365, 3, 36, 18)
-    _bold(cr, "Display", 6, 7, _WHITE)
-    _bold(cr, "Properties", 51, 7, _WHITE)
+    if not active:
+        _rect(cr, _SHADOW, 3,3,398,18)
+    _bold(cr, "Display", 6, 7, _WHITE if active else _FACE)
+    _bold(cr, "Properties", 51, 7, _WHITE if active else _FACE)
+    custom_caption(cr, (3, 3, 398, 18), "Display Properties", active)
 
     for x, name in ((365, "help"), (383, "close")):
         down = int(pressed == name)
@@ -168,14 +172,14 @@ def monitor(cr):
     _rect(cr, _WHITE, 147, 225, 1, 3)
 
 
-def draw(cr, tab=0, pressed=None):
+def draw(cr, tab=0, pressed=None, active=True):
     """Paint the shell and, for Background, the static controls."""
     cr.save()
     cr.set_antialias(cairo.ANTIALIAS_NONE)
     _rect(cr, _FACE, 0, 0, WIDTH, HEIGHT)
     _bevel(cr, 0, 0, WIDTH, HEIGHT, _LIGHT, _BLACK)
     _bevel(cr, 1, 1, WIDTH - 2, HEIGHT - 2, _WHITE, _SHADOW)
-    _caption(cr, pressed)
+    _caption(cr, pressed, active)
     _tabs(cr, tab)
     if tab == 0:
         monitor(cr)

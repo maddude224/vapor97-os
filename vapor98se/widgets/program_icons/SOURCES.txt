@@ -1,0 +1,69 @@
+# Windows 98 Programs menu artwork
+#
+# Microsoft and the respective software vendors created the original icons.
+# Alex Meub archived them at https://windowsicons.alexmeub.com/
+# Every PNG matches its entry under win98-icons/png/ in win98-icons.zip.
+# The 32 px sources use nearest-neighbor sampling only when drawn in a menu.
+# StartUp and the other Programs folders share one byte-identical resource.
+# The large Programs folder uses shell32_20-2. Small icons use shell32_20-4.
+#
+# Some entries use a related Windows 98 icon where the exact shortcut artwork
+# could not be confirmed. These include backup, cd, fat32, frontpage,
+# prodigy, recorder, webserver and wmp. No substitute artwork was redrawn.
+#
+# Menu key     Pixels  Original archive entry            Path relative to widgets          SHA-256
+notepad        16      notepad-5.png                     program_icons/notepad.png           bfcc9c3d3e174c3b4a22df14be36b4fc2299dc11c75eef030c65455ae297b1c2
+programs       32      shell32_20-2.png                  program_icons/programs.png          f6aa0c9e08e0bc14497bf386819c82216e900a8cfb3af0d188f84bd5c6df152f
+terminal       32      ms_dos-1.png                      program_icons/terminal.png          671dd22b26b469c01fccf90f885a26c85de6d9013626fee82e5396bd11ec37f3
+accesswiz      16      accwiz_101-1.png                  program_icons/accesswiz.png         19272a4844256654a05b6f86adfe21261ba8f6948c5a8b26d92944e5f6737a88
+address        16      address_book-1.png                program_icons/address.png           68865004213aa9cc04922500b1c6a4c5bfa998a41710b9ca43555f7944499811
+aol            16      aolsetup_300-2.png                program_icons/aol.png               7346dcd63368e6df811cb32a914746b43b92bd6356ccec3047a213f3066f6b5d
+att            32      attsetup_108.png                  program_icons/att.png               1ab94c3e052124b836f8178d787c627b71944d56baf4d45f70412050308756b4
+backup         32      backup_devices.png                program_icons/backup.png            ebb4d4724dd635d15ef6fbd455f98b18e6977b1bda6dabdf8ea3ed194fcd39fe
+cable          16      direct_cable_conn-1.png           program_icons/cable.png             4e954728586c7dac818783c6e86e2d56d774342b7b45cf2769bb99c50ddc7fd4
+calculator     16      calculator-1.png                  program_icons/calculator.png        6f9ceb9eb6042f61b988451e450a9c0ae9c52c8700d0c869b56e0efe8ca7fdc0
+cd             16      cd_audio_cd-1.png                 program_icons/cd.png                782d686aa3b98e2deb268db92f04e0f126bf59c3db9e88728511089f22a286ec
+charmap        16      charmap-1.png                     program_icons/charmap.png           0626b50aeffd734906969fdffbe2ee6e59af3668f4222b531f83f70846f21a89
+chat           16      cchat_128-1.png                   program_icons/chat.png              603ab59fa591cdd311d4a2e6260ab267b838199614fc3a4380a2c6eba2396693
+cleanup        16      clean_drive-4.png                 program_icons/cleanup.png           aa35dc6ffe6f13bdecb26fbec20dd37e9f3f1d734e52cb60239e314ff4a185c7
+clipboard      16      clipbrd_clipboard-1.png           program_icons/clipboard.png         2767537ded19811a09d50c2ad5ece07931e861c618b914ab7455671fdaca48b0
+compression    16      cmpagent_223-1.png                program_icons/compression.png       19bc7bb58b7bab8367c6c9637a87e86287988a4c8118946513265791ef3e99f4
+compuserve     16      cssetup_0-1.png                   program_icons/compuserve.png        ad28da4a0f22bbd1fb019844476db446de3b403123c9f9f332c9de8f861d4147
+defrag         16      defragment-1.png                  program_icons/defrag.png            9e8106290f8b260b2c135c933301de9612f2e3ba1e8b02ce72185c28c3e9b3e3
+dialer         16      dialer_1-1.png                    program_icons/dialer.png            4ebfe8f74f17f9ddbe78495b99d241ec9b6d4eb2365cb586500dc0c03d0377e1
+dialup         16      directory_dial_up_networking-4.png program_icons/dialup.png           0a01bfdf4d5677ed2f63d28a49e2ed411c2a0e57cc144c55a309f8f8bf317e39
+drivespace     16      drvspace_675-1.png                program_icons/drivespace.png        2d6c5717f07c7a012fb461a198c01086b69bd4ba4f9799dd500785b30d5c0689
+dvd            16      dvdplay_128-1.png                 program_icons/dvd.png               29f2f590323991381b2e19af483780a8fa38eacf6051b44fed0cfb0c7c65b864
+explorer       16      directory_explorer-4.png          program_icons/explorer.png          cca972273f9f7b7d3c9560006f123179d09eb330a3bb21a5544743157fad4787
+fat32          32      hard_disk_drive_pie.png           panel_icons/disk.png                3f7982b4404c6d8c1eaf4088135d30b30d77d93aa2c72af1032571b1ec564ce2
+folder         16      shell32_37-4.png                  program_icons/folder.png            c873c9425490d05fc0561f67b5108225bcc273a2da7edef6585fd69720f4c42b
+freecell       32      game_freecell-2.png               program_icons/freecell.png          02f6a6b76fb2fa1b4ba8887a15ae179b249aa3364eea31226caaa8049be58ae2
+frontpage      16      web_file_set-4.png                program_icons/frontpage.png         62648585e7a9b97ef7854fb21c4bf70680d5719c7101e998939375ae6d62f79e
+hearts         32      game_hearts.png                   program_icons/hearts.png            131d4b028c8ff683b187028c2c99e217563309f959aa8402dd6f87cdbfd0adf3
+hyperterm      32      hticons_100.png                   program_icons/hyperterm.png         c641008fb182afc0d0bb61fb42eb18afdcf33946bd5cf6f3f98f67cfa5f91765
+ie             16      msie1-4.png                       program_icons/ie.png                0f3f39f07d070b384946daaaf84aafb71cca6c5f2a36a88e90b8b132ae52753e
+imaging        16      kodak_imaging-1.png               program_icons/imaging.png           c79ff059c1ce945de206eabed83d2dd7686d6b936b77e646b955f79d0dd4ebd2
+internetwiz    16      internet_connection_wiz-4.png     program_icons/internetwiz.png       cea3771924c045472db62161aa4b6bce66ae3374203e5e147249f1d7d562759f
+magnifier      16      magnify_128-1.png                 program_icons/magnifier.png         64c208f40b4335daea7d3ad0097b0c800cfeb667fabbf62ff7f41b348545ebf8
+maintenance    16      tuneup_101-2.png                  program_icons/maintenance.png       b8fe73eda4f08a3a77aa4317c8688d7cb285b430c6cb71c7d3efc41a702b5e38
+minesweeper    16      game_mine_1-1.png                 program_icons/minesweeper.png       974cfbceb90eee026856f048b9a20bd7ff9127f8abed075c438ad64d7ab58c83
+netmeeting     16      netmeeting-2.png                  program_icons/netmeeting.png        f165d7936b60d80a6a521826d0d917cc2579075becf794fcff7f359d55e496f5
+netwatch       16      netwatch_101-1.png                program_icons/netwatch.png          8efdcfec594a7c1998d79f28e6586624066b0922081c75aba5a8e8f76e9dc1d3
+outlook        16      outlook_express-4.png             program_icons/outlook.png           4c83cde3ed2554be8696863cc091ff7d58af504820489aaaa96f2b2748784e8c
+paint          16      mspaint_2-4.png                   program_icons/paint.png             c263b659d7d23fcffaf7e05940730a69d60f0521eaf954ac93fe93cfa7b522d9
+prodigy        16      pro_orb-1.png                     program_icons/prodigy.png           d1058b5db60349b0ff16f0e853d6261993e2aa1dd77cb066bf3229780c0d3b5e
+recorder       16      microphone-1.png                  program_icons/recorder.png          c5c417c7ef1c5d495219208f387dd2af195bac350586e8f8af85a5529f5c9d49
+resources      16      rsrcmtr_100-1.png                 panel_icons/resources16.png         1da8d415be3b976dfc821e28d392a5c4fb5ca381d4139db46d6b08156a8eb022
+scandisk       16      scandisk-1.png                    program_icons/scandisk.png          3e98ee1818e06aa48fc063b4b3fba6b6793093924fc2a57b15867f766ac990bc
+solitaire      16      game_solitaire-1.png              program_icons/solitaire.png         c8146c1fe530fd8c4aa940f75bc2d865fadbd20e1ca72a93053dae6d75ae92be
+startup        16      shell32_20-4.png                  program_icons/folder.png            c873c9425490d05fc0561f67b5108225bcc273a2da7edef6585fd69720f4c42b
+sync           16      mobsync_3129-1.png                program_icons/sync.png              cc6505eb3f4fd5b55db590c9d5fbce4dc70b6145a44a8c04011e77f8b689c627
+sysinfo        16      msinfo32-1.png                    program_icons/sysinfo.png           05e1d2724deb31cac2cb604081dd60c0c8b5b104f1fb881c62e8308565089084
+sysmon         32      sysmon_1000.png                   panel_icons/history.png             60989db5cbe83a169470ce34bb6cd0479055f368555c8d66d9e3ad2bf4d3996b
+tasks          16      mstask_100-4.png                  program_icons/tasks.png             dae66401c225a630ddbfe9f95fc6d3a38d357e76e85289f9293d569657a3dd90
+volume         16      sndvol32_main-1.png               panel_icons/spectrum16.png          5ade7f15b06794e5623da5fac0e19054923d8fa4e6562632ef6e9ecd9e478848
+webserver      32      server_window.png                 program_icons/webserver.png         403f0cf997c742503102d04066212431a76ca8ce4943d1c0e767c44207557929
+webwiz         16      wpwiz_1000-1.png                  program_icons/webwiz.png            07ba75a39a1adf678e3f4b13935f7e3a6a6a3d7bb5be8113ae4e66bef6674fa8
+welcome        32      welcome_105.png                   program_icons/welcome.png           b21c6e470662538505fc80d548e48a1feafd5c8994688c09bbc4108eabc385cd
+wmp            16      media_player-1.png                program_icons/wmp.png               40820d0c629ce0f58ed1d4a583955de9ef36e5a2f7ced8517970fb5233e01d78
+wordpad        16      wordpad_128-1.png                 program_icons/wordpad.png           5730169c018c4e5831ae17e982717a1dc3ebef46e2ef97b8b31cd4739dd92128

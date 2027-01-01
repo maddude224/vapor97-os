@@ -26,6 +26,7 @@ EFFECTS = ("None", "Blue tint", "Dim", "Scan lines")
 TEAL = 0x008080
 PIXEL = "0-memphis-pixel.png"
 NAMES = {PIXEL: "Memphis Beta (Pixel)", "0-memphis.png": "Memphis Beta",
+         "0-memphis-97.png": "Memphis 97 (Sky)",
          "0-skyline.png": "Skyline", "1-orbit.png": "Orbit",
          "2-skyline-amiga.png": "Skyline (Amiga)", "3-orbit-amiga.png": "Orbit (Amiga)"}
 

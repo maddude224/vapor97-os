@@ -1,0 +1,152 @@
+  // Memphis layout inside the system greeter's own layer surface.
+  FontLoader {
+    id: systemFont
+    source: Qt.resolvedUrl("taskbar-regular.ttf")
+  }
+  function resetLogin() {
+    if (shell.phase !== "password") return
+    shell.dismiss()
+    shell.user = Quickshell.env("OMARCHY_GREETER_USER") ?? ""
+    password.failed = false
+    panel.helpOpen = false
+    passwordKeys.forceActiveFocus()
+  }
+  function acceptLogin() {
+    if (!shell.user.length) {
+      nameBox.forceActiveFocus()
+      return
+    }
+    panel.helpOpen = false
+    passwordKeys.forceActiveFocus()
+    shell.submit()
+  }
+
+  Item {
+    id: panel
+    width: 459
+    height: 142
+    x: Math.max(0, Math.floor((parent.width - width) / 2))
+    y: Math.max(0, Math.floor(parent.height / 3 - height / 2))
+    property bool helpOpen: false
+    readonly property bool busy: window.shell.phase !== "password"
+
+    Image {
+      anchors.fill: parent
+      smooth: false
+      readonly property string pose: ok.pressed && ok.containsMouse ? "ok"
+        : cancel.pressed && cancel.containsMouse ? "cancel"
+        : helpBox.pressed && helpBox.containsMouse ? "help"
+        : closeBox.pressed && closeBox.containsMouse ? "close" : "normal"
+      source: Qt.resolvedUrl("login-" + pose + ".png")
+    }
+
+    TextInput {
+      id: nameBox
+      x: 168; y: 71; width: 128; height: 17
+      font.family: systemFont.name
+      font.pixelSize: 11
+      renderType: Text.NativeRendering
+      verticalAlignment: TextInput.AlignVCenter
+      color: "black"
+      selectionColor: "#000080"
+      selectedTextColor: "white"
+      selectByMouse: true
+      clip: true
+      enabled: !panel.busy
+      maximumLength: 64
+      validator: RegularExpressionValidator { regularExpression: /[a-zA-Z0-9_][a-zA-Z0-9_.-]*[$]?/ }
+      text: window.shell.user
+      onTextEdited: {
+        window.shell.dismiss()
+        window.shell.user = text
+        window.password.failed = false
+      }
+      onAccepted: passwordKeys.forceActiveFocus()
+      Keys.onTabPressed: passwordKeys.forceActiveFocus()
+      Keys.onBacktabPressed: passwordKeys.forceActiveFocus()
+      Keys.onEscapePressed: window.resetLogin()
+    }
+
+    Item {
+      id: field
+      x: 168; y: 101; width: 128; height: 16
+      visible: !panel.busy
+      clip: true
+      onVisibleChanged: if (visible) passwordKeys.forceActiveFocus()
+      // Keep password editing with Omarchy. Show only the length in the field.
+      Repeater {
+        id: masks
+        model: Math.min(20, [...window.password.text].length)
+        Text {
+          required property int index
+          x: index * 6
+          y: 2
+          text: "*"
+          font.family: systemFont.name
+          font.pixelSize: 11
+          renderType: Text.NativeRendering
+          color: "black"
+        }
+      }
+      Rectangle {
+        id: caret
+        x: masks.count * 6; y: 0; width: 1; height: 13
+        color: "black"
+        visible: passwordKeys.activeFocus
+        Timer {
+          interval: 530
+          running: caret.visible
+          repeat: true
+          onTriggered: caret.opacity = caret.opacity === 1 ? 0 : 1
+        }
+      }
+      MouseArea {
+        anchors.fill: parent
+        anchors.margins: -2
+        cursorShape: Qt.IBeamCursor
+        onClicked: passwordKeys.forceActiveFocus()
+      }
+    }
+
+    MouseArea {
+      id: ok
+      x: 371; y: 33; width: 75; height: 23
+      enabled: !panel.busy
+      onClicked: window.acceptLogin()
+    }
+    MouseArea {
+      id: cancel
+      x: 372; y: 63; width: 74; height: 23
+      enabled: !panel.busy
+      onClicked: window.resetLogin()
+    }
+    MouseArea {
+      id: closeBox
+      x: 438; y: 5; width: 16; height: 14
+      enabled: !panel.busy
+      onClicked: window.resetLogin()
+    }
+    MouseArea {
+      id: helpBox
+      x: 420; y: 5; width: 16; height: 14
+      enabled: !panel.busy
+      onClicked: panel.helpOpen = !panel.helpOpen
+    }
+
+    Rectangle {
+      x: 93; y: 30; width: 271; height: 28
+      color: "#c0c0c0"
+      visible: panel.busy || window.password.failed || panel.helpOpen
+      Text {
+        anchors.fill: parent
+        wrapMode: Text.WordWrap
+        font.family: systemFont.name
+        font.pixelSize: 11
+        renderType: Text.NativeRendering
+        color: window.password.failed && !panel.helpOpen ? "#800000" : "black"
+        text: panel.busy ? "Logging on to Windows Memphis..."
+          : panel.helpOpen ? "Use your Linux account. Tab changes fields. Enter signs in. Esc clears your entry."
+          : "The user name or password is incorrect. Please try again."
+      }
+    }
+  }

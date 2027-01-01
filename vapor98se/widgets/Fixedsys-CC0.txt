@@ -1,0 +1,15 @@
+Fixedsys Excelsior Regular
+Upstream release v3.09.10, FSEX302.ttf
+https://github.com/kika/fixedsys/releases/tag/v3.09.10
+https://github.com/kika/fixedsys/blob/v3.09.10/README.md#distribution-terms
+Upstream SHA-256 842f8fbf80f57d867aeb1d2988140d3ea8b4718e5f687035b0a3b66756df3899
+Vapor97 adjusts the ascent from 130 to 120 units for an integer 8 x 15 cell
+in Notepad. The glyph outlines are unchanged. See tools/notepad_font.py.
+
+Distribution terms
+
+The font was originally authored by Darien Valentine [@bathos](https://github.com/bathos) and provided via a now-defunct site at [fixedsysexcelsior.com](http://www.fixedsysexcelsior.com). This derivative's source code repository and issue tracker can be found at [github.com/kika/fixedsys](https://github.com/kika/fixedsys/).
+
+The creator(s) of this content have released it to the public domain. For jurisdictions where this is not permitted, it is released under the terms of the Creative Commons Zero Dedication.
+
+https://creativecommons.org/publicdomain/zero/1.0/

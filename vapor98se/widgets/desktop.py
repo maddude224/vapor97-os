@@ -6,15 +6,29 @@ import subprocess
 import sys
 
 
+ICON_SIZE = 32
+GRID = 75
+SHORTCUTS = {
+    "trash": ("Recycle Bin",),
+    "home": ("My Computer",),
+    "music": ("My Music",),
+    "pictures": ("Wallpapers",),
+    "terminal": ("MS-DOS", "Prompt"),
+    "panels": ("Control Panel",),
+}
+
+
 def launch(key):
     # Keep applications independent of the lifetime and GTK theme of this panel.
+    if key == "music":
+        from bar_system import launch as start
+        return start("music")
     home = Path.home()
     commands = {
-        "home": ["xdg-open", str(home)],
-        "trash": ["gio", "open", "trash:///"],
-        "music": [sys.executable, "-B", str(Path(__file__).with_name("picker.py"))],
+        "home": [sys.executable, "-B", str(Path(__file__).with_name("explorer.py"))],
+        "trash": [sys.executable, "-B", str(Path(__file__).with_name("explorer.py")), "trash:///"],
         "pictures": [sys.executable, "-B", str(Path(__file__).with_name("display.py"))],
-        "terminal": ["foot"],
+        "terminal": [sys.executable, "-B", str(Path(__file__).with_name("prompt.py"))],
     }
     env = os.environ.copy()
     for name in ("GTK_THEME", "GSK_RENDERER", "GDK_BACKEND", "OPENBLAS_NUM_THREADS"):
@@ -22,7 +36,7 @@ def launch(key):
     # systemd-run puts each launch in its own cgroup. A theme switch must
     # never close a terminal or file manager opened from the desktop.
     subprocess.Popen(["systemd-run", "--user", "--quiet", "--collect", "--",
-                      *commands[key]], env=env, start_new_session=True)
+                      *commands[key]], cwd=home, env=env, start_new_session=True)
 
 
 def arrangement(width, height, audio=True):
@@ -35,11 +49,10 @@ def arrangement(width, height, audio=True):
     top = 36 if large else 16
     gap = 16 if large else 12
     plan = []
-    icon = 96 if large else 64
     if roomy:
-        for i, name in enumerate(("trash", "home", "music", "pictures", "terminal", "panels")):
-            plan.append((name, margin, top + i * (icon + (65 if large else 32)), 122, icon + 30, False))
-    left = margin + (138 if roomy else 0)
+        for i, (name, lines) in enumerate(SHORTCUTS.items()):
+            plan.append((name, 0, 2 + i * GRID, GRID, 38 + 13 * len(lines), False))
+    left = margin + (GRID if roomy else 0)
     y = top
     def place(name, w, h, right=False):
         nonlocal y
@@ -63,36 +76,22 @@ def arrangement(width, height, audio=True):
     return plan
 
 
-def shortcut(w, monitor, key, x, y, width, height, manager):
-    import icons
-    names = {"home": "My Files", "trash": "Recycle Bin", "music": "My Music",
-             "pictures": "Wallpapers", "terminal": "Terminal", "panels": "Control Panel"}
-    wdg = w.Gtk.Window()
-    wdg.set_decorated(False)
-    wdg.set_resizable(False)
-    wdg.set_default_size(width, height)
-    wdg.add_css_class("shortcut")
-    ls = w.LS
-    ls.init_for_window(wdg)
-    ls.set_namespace(wdg, "vapor98se-icons")
-    ls.set_layer(wdg, ls.Layer.BOTTOM)
-    ls.set_monitor(wdg, monitor)
-    for edge, offset in ((ls.Edge.LEFT, x), (ls.Edge.TOP, y)):
-        ls.set_anchor(wdg, edge, True)
-        ls.set_margin(wdg, edge, offset)
-    ls.set_keyboard_mode(wdg, ls.KeyboardMode.NONE)
-    box = w.Gtk.Box(orientation=w.Gtk.Orientation.VERTICAL, spacing=3)
-    art = w.Gtk.DrawingArea()
-    art.set_content_height(height - 30)
-    art.set_draw_func(icons.draw, key)
-    box.append(art)
-    text = w.label(names[key], "icon-label", .5)
-    text.set_halign(w.Gtk.Align.CENTER)
-    box.append(text)
-    wdg.set_child(box)
-    box.set_cursor_from_name("pointer")
-    w.clickable(box, manager.open if key == "panels" else lambda: launch(key))
-    return wdg
+def paint_shortcut(cr, width, tile, lines, hover):
+    """Place the archive PNG at integer coordinates, one source pixel per logical pixel."""
+    import display_type as font
+    from display_controls import NAVY, WHITE, focus_rect, rect
+    cr.set_source_surface(tile, (width - ICON_SIZE) // 2, 0)
+    cr.paint()
+    for i, line in enumerate(lines):
+        length = font.width(line)
+        x, y = (width - length) // 2, 38 + 13 * i
+        if hover:
+            label_box = x-2, y-2, length+4, 14
+            rect(cr, *label_box, NAVY)
+            focus_rect(cr, label_box, WHITE)
+        else:
+            font.draw(cr, line, x+1, y+1, 0)
+        font.draw(cr, line, x, y, WHITE)
 
 
 def run(w):
@@ -112,14 +111,17 @@ def run(w):
     stats = w.Stats()
     from panels import PanelManager
     manager = PanelManager(screen.width, screen.height)
+    from desktop_surface import Desktop
     cards = []
-    for name, x, y, width, height, right in arrangement(screen.width, screen.height, w.np is not None):
+    plan = arrangement(screen.width, screen.height, w.np is not None)
+    desktop = Desktop(w, monitor, manager, plan)
+    for name, x, y, width, height, right in plan:
         if name.endswith("Card"):
             opts = {"stats": stats} if name in ("GraphCard", "RingsCard") else {}
             c = getattr(w, name)(None, x=x, y=y, w=width, h=height, right=right, monitor=monitor, **opts)
             manager.add(c)
         else:
-            c = shortcut(w, monitor, name, x, y, width, height, manager)
+            continue  # Shortcuts share the desktop surface and one selection.
         cards.append(c)
         c.present()
     # SIGUSR1 opens the panel manager even on small displays without an icon rail.

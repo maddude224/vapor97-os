@@ -1,20 +1,62 @@
-"""Control Panel for the desktop surfaces in the current session."""
+"""Control Panel for desktop panels and settings."""
+import os
+from pathlib import Path
+import subprocess
+import sys
+
 from gi.repository import Gdk, Gtk
-import chrome
+
+import bar_system as system
+from explorer import CSS, Explorer
+import explorer_model as model
+from panel_catalog import APPLETS, WIDGETS
+
+HERE = Path(__file__).resolve().parent
+EXISTING = {"themes": ("display", "--appearance"), "power": ("display", "--power")}
+CLASSES = {"display":system.DISPLAY_ID, "keyboard":system.KEYBOARD_ID, "mouse":system.MOUSE_ID,
+           "network_settings":system.NETWORK_SETTINGS_ID, "system_properties":system.SYSTEM_ID,
+           "passwords":"org.vapor98se.Passwords","bluetooth":system.BLUETOOTH_ID,
+           "updater":system.UPDATE_ID}
 
 
-def icon(key, scale=1):
-    art = Gtk.DrawingArea(content_width=16 * scale, content_height=16 * scale,
-                          halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
+def applet(stem, module):
+    name,*args = EXISTING.get(stem,(module,))
+    if name:
+        # GTK activation can switch workspaces before an older applet gets
+        # the command. Bring its existing sheet to this Control Panel first.
+        try:
+            existing = next((w for w in system.hypr("clients")
+                             if w.get("class")==CLASSES[name] and system.regular(w)),None)
+            if existing:
+                system.window_action(existing["address"],"focus")
+                if name!="display":
+                    return
+        except (OSError, ValueError, subprocess.SubprocessError):
+            pass
+        system.spawn([sys.executable, "-B", str(HERE / (name + ".py")), *args])
+    elif stem == "sounds":
+        system.launch("sound")
 
-    def draw(_, cr, width, height):
-        cr.save()
-        cr.scale(scale, scale)
-        chrome._icon(cr, key)
-        cr.restore()
 
-    art.set_draw_func(draw)
-    return art
+def catalog(cards):
+    entries = []
+    available = {type(c).__name__:c for c in cards}
+    for name,stem,module in APPLETS:
+        live = (module or stem in EXISTING or stem == "sounds" or
+                stem == "datetime" and "ClockCard" in available)
+        kind = "Open this item to change its settings." if live else "This item is not installed."
+        if stem == "update":
+            kind = "Check for and install updates for Memphis 97."
+        entries.append(model.Entry(name, "applet:"+stem, "panel:"+stem, True, kind=kind))
+    for key,(name,stem) in WIDGETS.items():
+        if key in available:
+            card = available[key]
+            state = {"closed":"Closed", "normal":"Open", "rolled":"Minimized", "large":"Maximized"}
+            entries.append(model.Entry(name, "widget:"+key, "panel:"+stem, True,
+                                       kind=state[card.state]+". Open this item to show or hide the panel."))
+    entries.append(model.Entry("Bluetooth Devices","applet:bluetooth","panel:bluetooth",True,
+                               kind="Add or remove Bluetooth devices and change adapter settings."))
+    return model.Listing(model.PANEL,"Control Panel","panel:panel",entries)
 
 
 def box(style, vertical=False, **kwargs):
@@ -29,7 +71,6 @@ class PanelManager:
         self.size = width, height
         self.cards = []
         self.window = None
-        self.states = {}
 
     def add(self, card):
         card.panel_group = self
@@ -55,103 +96,119 @@ class PanelManager:
         self.refresh()
 
     def refresh(self):
-        if self.window is None:
-            return
-        visible = 0
-        for card, label in self.states.items():
-            visible += int(card.get_visible())
-            label.set_text("Covered" if not card.get_visible() and card.state != "closed" else {
-                "normal": "Open", "large": "Maximized", "rolled": "Minimized", "closed": "Closed"
-            }[card.state])
-        self.status.set_text(f"{visible} of {len(self.cards)} panels visible")
+        if self.window:
+            self.window.sync_items()
 
     def open(self):
         if self.window is None:
-            self.build()
+            css = Gtk.CssProvider()
+            css.load_from_data(CSS)
+            Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css,
+                                                      Gtk.STYLE_PROVIDER_PRIORITY_USER+1)
+            self.window = PanelWindow(self)
         self.refresh()
         self.window.present()
+        system.recall_applet("org.vapor98se.Panels")
 
-    def build(self):
-        self.window = win = Gtk.Window(title="Control Panel", decorated=False,
-                                       default_width=624, default_height=445)
-        win.set_hide_on_close(True)
-        win.add_css_class("control")
-        frame = box("card", True, spacing=1)
-        win.set_child(frame)
 
-        def zoom():
-            chrome.toggle_maximized(win, "org.vapor98se.Panels")
+class PanelWindow(Explorer):
+    """Use the same native toolbar, address bar, view and menus as My Computer."""
+    def __init__(self, manager):
+        self.manager = manager
+        self.cards = {type(c).__name__:c for c in manager.cards}
+        super().__init__(None, model.PANEL)
+        # Two rows of twelve applets leave the last row free for the widgets.
+        self.set_default_size(*((1149,373) if manager.size[0]>=1260 else
+                                (924,448) if manager.size[0]>=960 else (624,448)))
+        self.set_hide_on_close(True)
 
-        title = chrome.caption("Control Panel", win.hide, zoom, win.close,
-                               draggable=True, icon="panels")
-        frame.append(title)
-        keys = Gtk.EventControllerKey()
+    def client(self):
+        return next((win for win in system.hypr("clients")
+                     if win["pid"]==os.getpid() and win["class"]=="org.vapor98se.Panels"),None)
 
-        def on_key(_, key, code, state):
-            if key == Gdk.KEY_Escape:
-                win.close()
-                return True
-            return False
+    def sync_items(self):
+        self.folder = catalog(self.manager.cards)
+        self.items = self.ordered()
+        self.redraw()
 
-        keys.connect("key-pressed", on_key)
-        win.add_controller(keys)
-        actions = box("raised-strip", spacing=3)
-        for label, mode in (("Restore All", "normal"), ("Minimize All", "rolled"), ("Close All", "closed")):
-            command = Gtk.Button(label=label)
-            command.connect("clicked", lambda _, target=mode: self.change_all(target))
-            actions.append(command)
-        frame.append(actions)
-        address = box("raised-strip", spacing=7)
-        address.append(Gtk.Label(label="Address", margin_start=4))
-        field = box("panel-inset", spacing=4, hexpand=True)
-        field.append(icon("panels"))
-        field.append(Gtk.Label(label="Control Panel"))
-        address.append(field)
-        frame.append(address)
-        body = box("panel-inset", vexpand=True)
-        frame.append(body)
-        side = box("panel-sky", True, spacing=4, width_request=152)
-        folder = icon("panels", 2)
-        folder.set_halign(Gtk.Align.START)
-        side.append(folder)
-        header = Gtk.Label(label="Control\nPanel", xalign=0)
-        header.add_css_class("panel-name")
-        side.append(header)
-        side.append(box("panel-rule", height_request=1, margin_bottom=14))
-        for note in ("Click an icon to\nopen or hide its\ndesktop panel.",
-                     "Use Restore All to\nreturn to the\noriginal layout."):
-            label = Gtk.Label(label=note, xalign=0, margin_bottom=9)
-            label.add_css_class("panel-info")
-            side.append(label)
-        body.append(side)
-        grid = box("panel-grid", True, homogeneous=True, hexpand=True, vexpand=True)
-        body.append(grid)
-        for start in range(0, len(self.cards), 3):
-            row = Gtk.Box(homogeneous=True)
-            for card in self.cards[start:start + 3]:
-                tile = Gtk.Button()
-                tile.add_css_class("panel-tile")
-                item = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER)
-                item.append(icon(card.icon, 2))
-                name = "CD Player" if card.icon == "music" else card.title_text
-                item.append(Gtk.Label(label=name))
-                self.states[card] = state = Gtk.Label()
-                state.add_css_class("state")
-                item.append(state)
-                tile.set_child(item)
-                tile.connect("clicked", lambda _, c=card:
-                             self.change(c, "closed" if c.get_visible() and c.state == "normal" else "normal"))
-                row.append(tile)
-            grid.append(row)
-        if not self.cards:
-            grid.append(Gtk.Label(label="Increase display size to show desktop panels."))
-        status = Gtk.Box(spacing=2)
-        counter = box("panel-status", hexpand=True)
-        self.status = Gtk.Label()
-        counter.append(self.status)
-        status.append(counter)
-        location = box("panel-status", spacing=5, width_request=172)
-        location.append(icon("computer"))
-        location.append(Gtk.Label(label="My Computer"))
-        status.append(location)
-        frame.append(status)
+    def ordered(self):
+        entries = list(self.folder.items)
+        if self.sort:
+            apps = entries[:len(APPLETS)]
+            apps.sort(key=lambda e:(getattr(e,self.sort), e.name), reverse=self.descending)
+            entries[:len(APPLETS)] = apps
+        return entries
+
+    def reset_items(self):
+        super().reset_items()
+        if self.folder.location == model.PANEL:
+            self.items = self.ordered()
+
+    def load(self, path, position=None):
+        if path == model.PANEL:
+            self.ticket += 1
+            self.loaded(self.ticket, position, catalog(self.manager.cards))
+        elif path:
+            system.explorer(path)
+
+    def address_text(self):
+        return "Control Panel"
+
+    def status(self):
+        if not self.selected and not self.message:
+            return "", "", "My Computer"
+        return super().status()
+
+    def disabled(self):
+        off = super().disabled() | {"copy","new_window","favorite","hidden"}
+        if len(self.selected)!=1:
+            off.add("properties")
+        elif self.items[next(iter(self.selected))].kind=="This item is not installed.":
+            off.update(("open","explore","properties"))
+        return off
+
+    def action(self, key):
+        states = {"restore-all":"normal","roll-all":"rolled","close-all":"closed"}
+        if isinstance(key,str) and key in states:
+            self.manager.change_all(states[key])
+        elif key in ("open","explore","properties"):
+            if len(self.selected)!=1 or key in self.disabled():
+                return
+            item = self.items[next(iter(self.selected))]
+            kind, stem = item.location.split(":",1)
+            if kind == "widget":
+                card = self.cards[stem]
+                self.manager.change(card,"closed" if card.get_visible() and card.state=="normal" else "normal")
+            elif stem=="datetime":
+                self.manager.change(self.cards["ClockCard"],"large")
+            elif stem=="bluetooth":
+                applet(stem,"bluetooth")
+            else:
+                applet(stem, next(m for _,i,m in APPLETS if i==stem))
+        elif key == "topics":
+            self.show_info("Control Panel",["Double-click an item to open it.",
+                "Desktop widgets and Bluetooth Devices are at the end.",
+                "Use View to restore, minimize or close them all. "],"panel:panel")
+        elif key == "about":
+            self.show_info("Control Panel",["Vapor97 OS   Memphis Edition","Control Panel for Omarchy"],"panel:panel")
+        elif key not in ("copy","new_window","favorite","hidden"):
+            return super().action(key)
+        self.redraw()
+
+    def release(self, gesture, count, x, y):
+        import display_settings as ds
+        key = self.pressed
+        if (isinstance(key,tuple) and key[0]=="item" and count==1 and gesture.get_current_button()==1
+                and self.hit(x,y)==key and ds.load().single_click):
+            self.pressed = None
+            self.action("open")
+        else:
+            super().release(gesture,count,x,y)
+
+    def closing(self,*args):
+        super().closing(*args)
+        self.check_id = False
+        self.popup = self.dialog = self.pressed = None
+        self.address.set_visible(False)
+        self.set_visible(False)
+        return True

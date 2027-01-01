@@ -1,5 +1,31 @@
 # Vapor98 SE artwork
 
+## Memphis 97 (Sky)
+
+`theme/backgrounds/0-memphis-97.png` is the 5120 × 1440 export from the local SVG master. It uses a vertical crop of the supplied 6000 × 4000 photograph with a clean sky layer in the middle. Both layers retain the same 3:2 aspect ratio. The built-in image generator provided the clean sky. The flying flag follows the contours of the original. The new Memphis 97 lettering uses custom vector outlines and the small Microsoft line uses Liberation Sans. The Microsoft name and flying flag belong to Microsoft.
+
+### Clean sky prompt
+
+```text
+Image 1 is the edit target. This is a simple precise object removal from the supplied 3:2 sky photograph. Keep the EXACT 3:2 aspect ratio and preserve the exact shape, placement, contrast and proportions of the white clouds at left and right, and the sky gradient, exactly as photographed. Remove all the Microsoft Windows 95 lettering and the entire four-color black-framed flag emblem and pixel trails, fill only the removed area with a seamless natural continuation of the surrounding blue sky. Keep the reference photograph as close as possible. Maximum resolution. Do not change framing. No panorama, no stretching, no new elements, no words, no letters, no logo, no horizon, only the original blue sky and soft, realistic round puffs of white clouds.
+```
+
+<details>
+<summary>Earlier prompts</summary>
+
+```text
+Edit the supplied zge85fc9j0g11.jpg wallpaper. Produce a very wide 3:1 landscape wallpaper, highest possible resolution 3840 x 1280 pixels. This is for a 32:9 ultrawide computer monitor, so the very top and bottom may be cropped. Preserve the original composition by extending just the sky horizontally. Keep the natural photographic wispy clouds especially along the right and bottom left, the same clear dark cobalt in upper left fading to azure and pale blue below. At the very center keep a single compact Microsoft flying flag with exactly the original Windows 95 flat black wavy frame, trailing black and colored square pixels, red green blue and yellow panes. Retain the small thin black Microsoft® line beneath the flag, left aligned slightly overhanging the brand below like the reference. Only replace the large text Windows95 with exactly “Memphis 97” in the same crisp black 1995 wordmark treatment: Memphis in extra bold tightly kerned Helvetica Neue Black, 97 directly beside it with a small space in very light thin sans, equal cap height. Text must read Microsoft® on first line and Memphis 97 on second line. Both lines snugly stacked. No blur or shadows, razor sharp edges. Important composition: zoomed OUT, small branding with plenty of open space in every direction. The ENTIRE flag + two lines of text together occupy only 14% of canvas WIDTH and 36% of height. Center this single complete compact lockup both horizontally and vertically, maintain aspect ratio. No other text or decoration, no 95, no word Windows, no frame, no borders, no UI, no additional objects or scenery. Just the sky and the compact centered emblem as in the edit target.
+
+Correction to a computer wallpaper. First image is the original and definitive reference for the precise flag shape, typography, color and sky. Second is the ultrawide draft to correct. Fix the logo and the text which are squeezed horizontally in the draft. Deliver ONE very wide 3:1 panorama, 3840 by 1280 if possible, edge-to-edge sky.
+
+Keep the sky as in the original, including cobalt blue at the top left fading to lighter blue at the bottom and white wispy cloud streaks to the right. Keep the same small placement at the center of the second image with huge empty space all around, but make the design flatter and broader than the second image. Zoom OUT very slightly. Make the entire flag and text group span 15% of the full width, and ONLY 32-34 percent of the full height. The design is SMALL and WIDE. Restore the original wide, flowing 1995 flying flag with its sharp flat BLACK wavy frame, original four completely solid color panes red green blue yellow and the original six columns of trailing colored squares. The flag alone should be 1.28 times wider than tall, no vertical stretching. Keep it directly above the text like the original.
+
+Exact lettering, small upper line “Microsoft®” then lower line “Memphis 97”. Make that small Microsoft® label thin and broad, flush against top of the big M, offset slightly left as in original. Use PERFECTLY CRISP geometric sans serif typography. Important: use WIDE, extended, heavy black Helvetica Black for "Memphis" and normal open spacing, each letter distinct, the e, m, p, h, i and s must have breathing room without touching, visibly wider letters and less tall than the draft. No condensed lettering. Put "97" right beside it with a small space, same height but in extra thin wide Helvetica Light matching 95 in original. Main word and digits share one baseline. No blurring, no other marks, no extra logos, no other text, no Windows, no 95, no 3D, no effects, no scenery or land, no UI, no borders, just airy sky and the tiny centered mark.
+
+A precise small adjustment to IMAGE ONE, the panoramic Microsoft Memphis97 wallpaper. The user likes its composition, emblem size and sky. Only the lettering is slightly too close together in that first image. IMAGE TWO is the original Windows95 wallpaper for authentic proportions ONLY. Produce the 3:1 ultrawide panoramic wallpaper like image one. Keep the entire flag plus text together SMALL in the very center, occupying about 16% of the full width of the sky, with plenty of empty sky to both left and right. Preserve exactly the original natural, un-stretched proportions of the flag in image two, its four solid colored panes and distinctive pixel trail. Flag aspect ratio is 1.16:1. Keep the same small thin Microsoft® at the upper left of the word underneath the flag. On the lower line, set exactly "Memphis 97" in classic 1995 Microsoft wordmark typography. Use regular natural proportions, neither condensed nor expanded. Bold black Helvetica Black for Memphis, thin Helvetica Light for 97 on same baseline, very close to Memphis. Letter spacing a little more open than image one so letters just barely clear one another with tiny slivers of blue between. The letter M should be about as wide as it is tall, letter e is round, 9 has a round counter. Crisp black edges. The complete wordmark including digits should be about 1.23 times the width of the flag. Use the natural original proportions of each element. Very small logo, maximum image quality. Nothing else in this photo except blue sky, the authentic flag and the two lines. No border or UI.
+```
+</details>
+
 ## Memphis Beta (Pixel)
 
 `theme/backgrounds/0-memphis-pixel.png` is the 2172 × 724 source for the pixel edition. The new palm and pool reference informed the green fronds, finely striped trunks, blue sky and the flowers at the edges. The earlier tropical computer illustration informed the scale of the dithering.
@@ -101,3 +127,13 @@ Make both the salaryman and laptop in the exact same authentic finely hand-pixel
 ### Final terminal illustration
 
 Edit ONLY the hardware of this square art in the first reference. Use the exact late-90s ThinkPad product colors in the 2nd reference. A jet black charcoal-neutral matte rubberized frame and palmrest, neutral dark gray keys with very sharp warm white legends, vivid red TrackPoint in the center and red stripes on a pair of black mouse buttons, chrome highlights. Absolutely neutral black, NO blue tint or color on the plastic pieces. It must match the black laptop in the LAST panoramic wallpaper, including the finely detailed authentic Amiga high resolution 1990s pixel dithering on the keys and case. Same very tiny individual single pixel details. KEEP the original square layout, the vaporwave marble head in its screen on a cobalt background, otherworldly clouds sky, brilliant star glint, and tiny pointer arrow. No other subjects or text, no lettering on the artwork except key labels, no borders.
+
+## Keyboard Properties
+
+The Keyboard tile and Speed tab use unmodified 32 × 32 PNGs from [Alex Meub’s Windows 98 icon archive](https://windowsicons.alexmeub.com/). The artwork belongs to Microsoft.
+
+| Local file | Archive icon |
+| --- | --- |
+| `widgets/keyboard.png` | [keyboard_2.png](https://windowsicons.alexmeub.com/icons/win98/png/keyboard_2.png) |
+| `widgets/keyboard_delay.png` | [keyboard_delay.png](https://windowsicons.alexmeub.com/icons/win98/png/keyboard_delay.png) |
+| `widgets/keyboard_repeat_rate.png` | [keyboard_repeat_rate.png](https://windowsicons.alexmeub.com/icons/win98/png/keyboard_repeat_rate.png) |

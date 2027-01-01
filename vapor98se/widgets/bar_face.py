@@ -4,13 +4,14 @@ All coordinates use a 28-pixel bar. The caller can scale the entire context
 and divide pointer positions by the same factor on high density monitors.
 """
 from functools import lru_cache
+from pathlib import Path
 
 import cairo
 import display_type as font
-from display_controls import BLACK, WHITE, GRAY, LIGHT, SILVER, bevel, focus_rect, rect
+from display_controls import BLACK, WHITE, GRAY, LIGHT, SILVER, NAVY, bevel, focus_rect, rect
 
 HEIGHT = 28
-QUICK = ("show", "web", "mail", "notes")
+QUICK = ("web", "mail", "notes")
 
 _COLORS = {
     "!": 0x9090cf, "#": 0x90cfcf, "$": 0x9f0000, "%": 0x9f6000, "&": 0x9fcfcf,
@@ -36,21 +37,6 @@ _COLORS = {
 # Native pixel maps measured from the two supplied Windows references.
 # Entries are (canvas size, left inset, top inset, rows), with dots transparent.
 _GLYPHS = {
-    "update": (32, 2, 4, (
-        "...........KKKK...............", "K........KKKKKKKK.............",
-        "..K.....KKKrKKgKKK............", "K.K.K.KKKKrrKKggKK1S11G.......",
-        "....KKKKKKrrKKggKK.ggGGb......", "K.r.....KKrKKKKgKKgfGGGbbb....",
-        "..r.r.rrKKKKKKKKKKGGGGGbbbK...", "K...rrrrKKKbKKyKKKbbGbbbbbaK..",
-        "K.b.b.bbKKbbKKyyKKbbbGgbbBBGK.", "....bbbbKKbKKKKyKKbbGgGbBGGgK.",
-        "K.K....1KKKKKKKKKKGGbGBBGg.gfK", "..K.K.KKKKKtbtbKKKGKbbbbG.gGGK",
-        "....KKKKtbGGtbbbbbbbbGbG.gfgGK", ".......SbGWgGGbbbbbbGgG.gGgGGK",
-        ".......1GWgWgGbbbbbbG.ggfgGGGK", ".......GWgWggGbbbbbbbf.GgGGGKK",
-        ".......fgWgggGGGGbbbbGggGgGGGK", ".......GggggGgGGGGabBGGGgGGGKK",
-        "........GGgGgGgGGGbBbBKGGGGKK.", "........GgGgGgGGKbBbBbBKGGKGK.",
-        ".........fgGgGGGKBbBbBBBKKGK..", ".........GGGGGGKKbBbBBBBBBKK..",
-        "..........fGGGKBBBBBBBBBBBK...", "........@..KKKBBBBBBBBBBKK....",
-        ".............KKBBBBBBBBK......", "...............KKKKKKKK.......",
-    )),
     "new": (32, 5, 1, (
         "...LQ5QL5LYQ5Q5LQ5LYYQ5Q5QK", "..5y.y.y.y.y.y.y.y.yy.y.y5K",
         "..QWWWWWWWWWWWWWWWWWWWWWLQK", "..Ly.y.y.y.y.y.y.y.yy.y.Y5K",
@@ -81,20 +67,6 @@ _GLYPHS = {
         "8Wy.yKW.y.y-y#y-y#y.y.y..yK....", "MW.yKW.y.y.y.y.y.y-y.y.yyK.....",
         "TWyKW.y.y.y.y.y.y.y.y.y.K......", "6WKW.y.y.y.y.y.y.y#y.y.y.......",
         "RK.....-#.!..#-.#-.....K.......", "KKKKKKKKKKKKKKKKKKKKKKK........",
-    )),
-    "programs": (32, 5, 5, (
-        "..SN8NSSN8.............", "aNWyyyyyyyN............",
-        "1WWWWWWWWWWWWWWWWWK....", "SWysysysysysysy.y.LK...",
-        "1Wsysy.ysy.y.ysysyYK...", "SWy.ysysysysysy.y.LK...",
-        "1Wsys1N8N1N8N11N8N8SSSK", "SWy.y1.s..ss..s.ss.ss.K",
-        "NWsy.1s.aaBaBaaaWKWKKsK", "8WysyN.aBBBBBBcBKKKKK.K",
-        "NW.y.8s.......ss.ss.ssK", "8Wy!yNsWWWWWWWWWWWWWWsK",
-        "NWsys8sWWWWWWWWWWWWWW.K", "SWy.yNsWWrHWWbWWWWWfWsK",
-        "YYLYL8sWryHWWtbbWWWlWsK", ".KKKKN.WHr2WWbb.WWfgWsK",
-        ".....8sW.2WWI.3IWWGGW.K", ".....N.WWWWWWWWWWWWWWsK",
-        ".....8sW1S1WW7R7WW1SWsK", ".....N.WWWWWWWWWWWWWWsK",
-        ".....8sWWWWWWWWWWWWWW.K", ".....N.<.ssss.sss.ssssK",
-        "....aKKKKKKKKKKKKKKKKKK",
     )),
     "favorites": (32, 5, 7, (
         "...1111N8N8............", ".1y.y.y.y.y.1..........",
@@ -273,16 +245,6 @@ _GLYPHS = {
         "MKKKKKKKKvZ0BBKK", ".....uX.vXZD.B..",
         ".....PuDXXD.....", "......uBvD......",
     )),
-    "network": (16, 0, 0, (
-        "SSS.SSSS........", "SWWKWW.KSSSSSSS.",
-        "SbWKWb.KBBBBBBK.", "SWWKWW.KBB.K.KK.",
-        "SbWKWb.KSSSSSSK.", "SWWKWW.KWWWWWSK.",
-        "KKKWKKKKWWWWWSK.", ".S.WWWWWW22222K.",
-        ".S.WWWWW22rrr2K.", ".S.WWWW22SWWWS2K",
-        ".S.WWWW2rWWBWWrK", ".S.WWWW2rSWBBWrK",
-        ".SSSSSS2rWWWWWrK", ".KKKKKK22SWSWS2K",
-        "........22rrr2K.", ".........KKKKK..",
-    )),
     "sound": (16, 0, 0, (
         ".......KK.......", "......YSKS......",
         ".....YyK........", "....YySS.WS...S.",
@@ -292,6 +254,15 @@ _GLYPHS = {
         ".KKYyWK.WWS.....", "...KYyK.WWS.S...",
         "....KYSSWWS..S..", ".....KYK..S...S.",
         "......KYKS......", ".......KK.......",
+    )),
+    "keyboard": (16, 0, 0, (
+        ".........SyK....", "..........KSK...",
+        "............K...", "..SKSKSKSKSKS...",
+        ".S..............", ".SSSSSSSSSSSSSS.",
+        "SWWWWWWWWWWWWWSK", "SWSWKWKWKWKWKWSK",
+        "SWSKKKKKKKKKKKSK", "SWSsWKWKWKWKWWsK",
+        "SWSKKKKKKKKKKKSK", "SWSWKsWWWWsKWKSK",
+        "SSSKKKKKKKKKKKSK", ".KKKKKKKKKKKKKK.",
     )),
     "clock": (16, 0, 0, (
         ".....SSSSSK.....", "...SSWWWWWSKK...",
@@ -325,10 +296,29 @@ _GLYPHS = {
 }
 
 
-@lru_cache(maxsize=40)
+NETWORK_ICONS = ("rnaapp_110", "rnaapp_111", "rnaapp_112", "rnaapp_113", "rasapi32_110")
+
+
+def network_icon(state):
+    return NETWORK_ICONS[int(state.sending) + 2*int(state.receiving) if state.connected else 4]
+
+
+@lru_cache(maxsize=48)
 def _glyph(key):
     """Store each native-size pixel map in a transparent Cairo surface."""
-    if key in ("music", "pictures", "trash", "panels"):
+    if key.startswith("panel:"):
+        import explorer_icons
+        return explorer_icons.panel_icon(key[6:],True)
+    if key == "network":  # Start > Settings uses the idle pair.
+        return _glyph(NETWORK_ICONS[0])
+    if key in NETWORK_ICONS or key in ("rasapi32_104-0", "rasapi32_104-1", "mouse_ms"):
+        return cairo.ImageSurface.create_from_png(str(Path(__file__).with_name(key + ".png")))
+    if key == "notepad":
+        import notepad_face
+        tile = cairo.ImageSurface(cairo.FORMAT_ARGB32,16,16)
+        notepad_face.icon(cairo.Context(tile),0,0)
+        return tile
+    if key in ("music", "pictures", "panels"):
         import icons
         return icons._surface(key)
     size, left, top, rows = _GLYPHS.get("sound" if key == "mute" else key, _GLYPHS["app"])
@@ -349,6 +339,26 @@ def icon(cr, key, x, y, size=16):
     """Paint a Start, menu, tray or task glyph with sharp integer edges."""
     if size <= 0:
         return
+    if key == "programs" or key.startswith("program:"):
+        import program_icons
+        program_icons.draw(cr, key.removeprefix("program:"), x, y, size)
+        return
+    if key == "update":
+        import update_icons
+        update_icons.draw(cr,x,y,size)
+        return
+    if key == "monitors":
+        import monitor_icons
+        monitor_icons.draw(cr,x,y,size=size)
+        return
+    if key == "bluetooth":
+        import bluetooth_icons
+        bluetooth_icons.draw(cr,x,y,size)
+        return
+    if key in ("computer", "trash"):
+        import explorer_icons
+        explorer_icons.draw(cr, key, x, y, size)
+        return
     tile = _glyph(key)
     zoom = size / tile.get_width()
     cr.save()
@@ -360,34 +370,51 @@ def icon(cr, key, x, y, size=16):
     cr.restore()
 
 
-def layout(width, count):
+TRAY = ("language", "sound", "network", "bluetooth", "monitors", "updates")
+
+
+def layout(width, count, language=False, show_clock=True, quick_launch=True, bluetooth=True,
+           monitors=True, desktop_button=True, updates=False):
     """Return nonoverlapping button bounds for both drawing and hit tests.
 
-    The two separator handles are outside the quick launch strip. Preserve the
-    three reference shortcuts before making room for the optional fourth.
+    Reserve the Memphis desktop button separately from Quick Launch and the
+    clock. Hide the less important shortcuts first on compact screens.
     """
     result = {"start": (2, 4, 54, 22)}
-    if width >= 132:
-        result["clock"] = (width-63, 4, 61, 22)
-    if width >= 155:
-        result["sound"] = (width-81, 4, 18, 22)
-    if width >= 175:
-        result["network"] = (width-98, 4, 17, 22)
+    # Pack the tray from the right, so a hidden clock leaves no empty slot.
+    edge = width-2
+    if desktop_button and width >= 82:
+        result["show"] = (width-24, 4, 22, 22)
+        edge -= 24
+    if show_clock and edge >= 130:
+        edge -= 61
+        result["clock"] = (edge, 4, 61, 22)
+    optional = {"language": language, "bluetooth": bluetooth, "monitors": monitors,
+                "updates": updates}
+    tray = (key for key in TRAY if optional.get(key, True))
+    for index, key in enumerate(tray):
+        size, minimum = (17, 77) if index else (18, 74)
+        edge -= size
+        if edge < minimum:
+            break
+        result[key] = (edge, 4, size, 22)
     right = min((x for k, (x, y, w, h) in result.items() if k != "start"),
                 default=width+4) - 8
     left = 69
     reserve = min(120, max(24, count*16)) if count else 0
-    for key in QUICK:
+    for key in QUICK if quick_launch else ():
         if left + 37 + reserve > right:
             break
         result[key] = (left, 4, 22, 22)
         left += 23
-    if "show" in result:
-        left += 14
+    if left > 69:
+        left += 15
     if count and right > left:
-        stride = max(1, min(162, (right-left+2) // count))
+        # The three-shortcut desktop starts tasks at x=153. Each full-width
+        # button is 160 pixels with a three-pixel gap before the next.
+        stride = max(1, min(163, (right-left+3) // count))
         for index in range(min(count, right-left)):
-            result[f"task:{index}"] = (left + stride*index, 4, max(1, stride-2), 22)
+            result[f"task:{index}"] = (left + stride*index, 4, max(1, stride-3), 22)
     return result
 
 
@@ -400,12 +427,12 @@ def _divider(cr, x, grip=False):
         rect(cr, x+5, 7, 1, 16, SILVER)
 
 
-def _ink(cr, columns, x, y):
+def _ink(cr, columns, x, y, white=False):
     for dx, bits in enumerate(columns):
         for dy in range(bits.bit_length()):
             if bits & (1 << dy):
                 cr.rectangle(x+dx, y+dy, 1, 1)
-    cr.set_source_rgb(0, 0, 0)
+    cr.set_source_rgb(white, white, white)
     cr.fill()
 
 
@@ -433,6 +460,36 @@ def _clock(cr, value, x, y):
 
 def app_icon(name):
     name = name.lower()
+    if name in ("org.vapor98se.update", "windows update", "memphis update", "omarchy update"):
+        return "update"
+    if name == "org.vapor98se.updateauth":
+        return "panel:passwords"
+    if name == "org.vapor98se.monitors":
+        return "monitors"
+    if name == "org.vapor98se.bluetooth":
+        return "bluetooth"
+    if name == "org.vapor98se.system":
+        return "panel:system"
+    if name == "org.vapor98se.passwords":
+        return "panel:passwords"
+    if name == "org.vapor98se.panels":
+        return "panel:panel"
+    if name == "org.vapor98se.find":
+        return "find"
+    if name == "org.vapor98se.drives":
+        return "panel:network"
+    if name == "org.vapor98se.network":
+        return "rasapi32_104-1"
+    if name == "org.vapor98se.networksettings":
+        return NETWORK_ICONS[0]
+    if name in ("org.vapor98se.notepad", "notepad"):
+        return "notepad"
+    if name == "org.vapor98se.keyboard":
+        return "keyboard"
+    if name == "org.vapor98se.mouse":
+        return "mouse_ms"
+    if name == "org.vapor98se.taskbarproperties":
+        return "settings"
     for key, classes in (
         ("terminal", ("foot", "terminal", "alacritty", "kitty", "ghostty", "wezterm")),
         ("home", ("folio", "nautilus", "dolphin", "thunar", "nemo", "files")),
@@ -463,25 +520,27 @@ def _checked():
     return pattern
 
 
-def _task_text(cr, text, x, y, available, bold):
+def _task_text(cr, text, x, y, available, bold, color=BLACK, mnemonic=None):
     # Leave a column after bold glyphs. Overstriking the whole string would
     # join adjacent lowercase letters. Walk at most one button's worth of text.
     pen = 0
     letters = []
     for char in text:
         char = char if char.isprintable() else " "
-        if pen + font.width(char) + bold > available:
+        # The caption font keeps the hyphen at three pixels in both weights.
+        extra = int(bold and char != "-")
+        if pen + font.width(char) + extra > available:
             limit = available - font.width("...") - bold
             while letters and pen > limit:
                 pen, _ = letters.pop()
             letters.append((pen, "..."))
             break
         letters.append((pen, char))
-        pen += font._advance(char) + bold
-    for offset, glyph in letters:
-        font.draw(cr, glyph, x+offset, y)
-        if bold:
-            font.draw(cr, glyph, x+offset+1, y)
+        pen += font._advance(char) + extra
+    for index, (offset, glyph) in enumerate(letters):
+        font.draw(cr, glyph, x+offset, y, color, 0 if index==mnemonic else None)
+        if bold and glyph != "-":
+            font.draw(cr, glyph, x+offset+1, y, color)
 
 
 def _task(cr, bounds, task, selected, pushed):
@@ -491,16 +550,31 @@ def _task(cr, bounds, task, selected, pushed):
         return
     down = selected or pushed
     bevel(cr, bounds, inset=down)
+    if down:
+        # The shell's pressed edge has black outside and gray inside,
+        # the reverse of the sunken edit-control edge.
+        for i, shade in enumerate((BLACK, GRAY)):
+            rect(cr, x+i, y+i, w-2*i-1, 1, shade)
+            rect(cr, x+i, y+i, 1, h-2*i-1, shade)
     if selected:
+        rect(cr, x+2, y+2, w-4, 1, WHITE)
         cr.set_source(_checked())
-        cr.rectangle(x+2, y+2, w-4, h-4)
+        cr.rectangle(x+2, y+3, w-4, h-5)
         cr.fill()
     cr.save()
     cr.rectangle(x+2, y+2, w-4, h-4)
     cr.clip()
     name = task.get("class") or ""
-    tx = x+4+int(down)
-    icon(cr, task.get("icon") or app_icon(name), tx, y+3+int(down), 16)
+    tx = x+4
+    if name == "org.vapor98se.DellMusic":
+        import explorer_icons
+        explorer_icons.draw(cr, "cd", tx, y+3+int(down), 16)
+    elif name == "org.vapor98se.Explorer":
+        import explorer_icons
+        glyph = {"My Computer":"computer", "Recycle Bin":"trash", "File System (/)":"drive"}
+        explorer_icons.draw(cr, glyph.get(task.get("title"), "folder"), tx, y+3+int(down), 16)
+    else:
+        icon(cr, task.get("icon") or app_icon(name), tx, y+3+int(down), 16)
     room = x+w-4-(tx+19)
     if room >= 12:
         _task_text(cr, task.get("title") or name or "Application", tx+19,
@@ -508,9 +582,53 @@ def _task(cr, bounds, task, selected, pushed):
     cr.restore()
 
 
-def draw(cr, width, tasks, active, pressed, clock, muted, volume, desktop):
+def language_badge(cr, code, x, y):
+    """The same two-letter tile appears in the tray and the layout menu."""
+    rect(cr, x, y, 16, 16, NAVY)
+    code = code[:2].capitalize()
+    if font.width(code) > 16:  # Condensed W for a wide pair.
+        _ink(cr, (15, 496, 192, 48, 192, 496, 15), x, y+3, white=True)
+        font.draw(cr, code[1], x+8, y+3, WHITE)
+    else:
+        font.draw(cr, code, x+(16-font.width(code))//2, y+3, WHITE)
+
+
+@lru_cache(maxsize=1)
+def _desktop_lamp():
+    return cairo.ImageSurface.create_from_png(str(Path(__file__).with_name("desktop95-sm.png")))
+
+
+def desktop_control(cr, x, y, pressed=False, checked=False):
+    """22px Surface/Restore Desktop button from Memphis 4.10.1400."""
+    down = pressed or checked
+    if down:
+        bevel(cr,(x,y,22,22),inset=True)
+        for i,shade in enumerate((BLACK,GRAY)):
+            rect(cr,x+i,y+i,21-2*i,1,shade)
+            rect(cr,x+i,y+i,1,21-2*i,shade)
+        if checked:
+            cr.set_source(_checked())
+            cr.rectangle(x+2,y+2,18,18)
+            cr.fill()
+    else:
+        # The horizontal taskbar uses one gray column on the right but
+        # both a gray and a black line under the button.
+        rect(cr,x,y,22,22,BLACK)
+        rect(cr,x,y,22,21,GRAY)
+        rect(cr,x,y,22,1,WHITE)
+        rect(cr,x,y+1,1,20,WHITE)
+        rect(cr,x+1,y+1,20,19,LIGHT)
+        rect(cr,x+2,y+2,19,18,SILVER)
+    cr.set_source_surface(_desktop_lamp(),x+3+int(down),y+3+int(down))
+    cr.paint()
+
+
+def draw(cr, width, tasks, active, pressed, clock, muted, volume, desktop, language="",
+         show_clock=True, quick_launch=True, network=NETWORK_ICONS[0], bluetooth="absent",
+         monitors=True, desktop_button=True, updates=False):
     """Draw the Start button, shortcuts, current tasks and notification tray."""
-    buttons = layout(width, len(tasks))
+    buttons = layout(width, len(tasks), language, show_clock, quick_launch, bluetooth is not None,
+                     monitors, desktop_button, updates)
     rect(cr, 0, 0, width, HEIGHT, SILVER)
     rect(cr, 0, 0, width, 1, LIGHT)
     rect(cr, 0, 1, width, 1, WHITE)
@@ -520,14 +638,14 @@ def draw(cr, width, tasks, active, pressed, clock, muted, volume, desktop):
     _ink(cr, _START, 25+int(pushed), 10+int(pushed))
     if pushed:
         focus_rect(cr, (5, 7, 47, 15))
-    if "show" in buttons:
+    if QUICK[0] in buttons:
         _divider(cr, 58, grip=True)
         last = 0
         for key in QUICK:
             if key not in buttons:
                 break
             x,y,w,h = buttons[key]
-            dot = pressed == key or (key == "show" and desktop)
+            dot = pressed == key
             if dot:
                 bevel(cr, buttons[key], inset=True)
             icon(cr, key, x+3+int(dot), y+3+int(dot))
@@ -537,16 +655,29 @@ def draw(cr, width, tasks, active, pressed, clock, muted, volume, desktop):
         key = f"task:{i}"
         if key in buttons:
             _task(cr, buttons[key], task, bool(active) and active == task.get("address"), pressed == key)
-    if "clock" in buttons:
-        x = min(buttons[key][0] for key in ("network", "sound", "clock") if key in buttons) - 2
+    if desktop_button and "show" in buttons:
+        desktop_control(cr,*buttons["show"][:2],pressed=="show",desktop)
+    tray = [buttons[key] for key in (*TRAY, "clock") if key in buttons]
+    if tray:
+        x = min(tray)[0] - 2
         _divider(cr, x-4)
-        right = width-3
+        right = max(left+w for left,_,w,_ in tray)-1
         rect(cr, x, 4, right-x, 1, GRAY)
         rect(cr, x, 4, 1, 21, GRAY)
         rect(cr, right, 4, 1, 22, WHITE)
         rect(cr, x, 25, right-x+1, 1, WHITE)
         if "network" in buttons:
-            icon(cr, "network", width-97, 7)
+            icon(cr, network, buttons["network"][0]+1, 7)
+        if "bluetooth" in buttons:
+            import bluetooth_icons
+            bluetooth_icons.draw(cr,buttons["bluetooth"][0]+1,7,state=bluetooth)
+        if "monitors" in buttons:
+            icon(cr,"monitors",buttons["monitors"][0]+1,7)
+        if "updates" in buttons:
+            icon(cr, "update", buttons["updates"][0]+1, 7)
         if "sound" in buttons:
-            icon(cr, "mute" if muted else "sound", width-80, 7)
-        _clock(cr, clock, width-33, 11)
+            icon(cr, "mute" if muted else "sound", buttons["sound"][0]+1, 7)
+        if "language" in buttons:
+            language_badge(cr, language, buttons["language"][0]+1, 7)
+        if "clock" in buttons:
+            _clock(cr, clock, buttons["clock"][0]+30, 11)
